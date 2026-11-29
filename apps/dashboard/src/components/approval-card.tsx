@@ -28,6 +28,7 @@ export function ApprovalCard({ runId, interrupt, onDecided }: Props) {
     }
   };
 
+  const toolCalls = Array.isArray(interrupt.tool_calls) ? (interrupt.tool_calls as { id?: string; name?: string; args?: unknown }[]) : [];
   const review = interrupt.review as Record<string, unknown> | undefined;
   const notes = Array.isArray(review?.notes) ? (review?.notes as unknown[]) : [];
 
@@ -38,6 +39,18 @@ export function ApprovalCard({ runId, interrupt, onDecided }: Props) {
         <h2 className="text-base font-semibold">Human approval required</h2>
       </div>
       <p className="mt-2 text-sm text-muted">{String(interrupt.question ?? 'The agent is waiting for your decision.')}</p>
+
+      {toolCalls.map((call, i) => (
+        <div key={call.id ?? i} className="mt-4 rounded-lg bg-surface-2 p-3 text-sm">
+          <p>
+            Tool: <strong className="font-mono">{String(call.name ?? 'unknown')}</strong>
+          </p>
+          <p className="mt-1 text-xs text-muted">These exact arguments will be executed once. Approving twice, a retry or a restart cannot repeat it.</p>
+          <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-md bg-surface p-2 font-mono text-xs">
+            {JSON.stringify(call.args ?? {}, null, 2)}
+          </pre>
+        </div>
+      ))}
 
       {review ? (
         <div className="mt-4 rounded-lg bg-surface-2 p-3 text-sm">

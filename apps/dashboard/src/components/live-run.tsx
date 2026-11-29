@@ -203,6 +203,8 @@ export function LiveRun({ initialRun, initialEvents }: { initialRun: Run; initia
             </dd>
             <dt className="text-muted">Nodes run</dt>
             <dd className="text-right font-mono">{events.filter((e) => e.type === 'NODE_FINISHED').length}</dd>
+            <dt className="text-muted">Tool calls</dt>
+            <dd className="text-right font-mono">{events.filter((e) => e.type === 'TOOL_CALL').length}</dd>
             <dt className="text-muted">Updated</dt>
             <dd className="text-right font-mono text-xs">{new Date(run.updatedAt).toLocaleTimeString()}</dd>
           </dl>
@@ -215,7 +217,17 @@ export function LiveRun({ initialRun, initialEvents }: { initialRun: Run; initia
 function Output({ output }: { output: Record<string, unknown> }) {
   // Show the long text fields as prose and everything else as JSON.
   const prose = ['answer', 'draft', 'outline'].filter((k) => typeof output[k] === 'string');
-  const rest = Object.fromEntries(Object.entries(output).filter(([k]) => !prose.includes(k) && k !== 'budget'));
+  const toolCalls = Array.isArray(output.tool_calls) ? (output.tool_calls as Record<string, unknown>[]) : [];
+  const sources = Array.isArray(output.sources) ? (output.sources as Record<string, unknown>[]) : [];
+  const steps = typeof output.tool_steps === 'number' && typeof output.tool_steps_limit === 'number' ? { used: output.tool_steps, limit: output.tool_steps_limit } : null;
+  const shown = new Set([
+    ...prose,
+    'budget',
+    ...(toolCalls.length ? ['tool_calls'] : []),
+    ...(sources.length ? ['sources'] : []),
+    ...(steps ? ['tool_steps', 'tool_steps_limit'] : []),
+  ]);
+  const rest = Object.fromEntries(Object.entries(output).filter(([k]) => !shown.has(k)));
   return (
     <div className="space-y-4 text-sm">
       {prose.map((k) => (
@@ -224,6 +236,53 @@ function Output({ output }: { output: Record<string, unknown> }) {
           <Markdown text={String(output[k])} />
         </div>
       ))}
+      {toolCalls.length > 0 ? (
+        <div>
+          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">
+            Tool calls (evidence){steps ? <span className="ml-2 font-normal normal-case tracking-normal">{steps.used} of {steps.limit} tool rounds used</span> : null}
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="text-muted">
+                <tr>
+                  <th className="py-1 pr-3 font-medium">Tool</th>
+                  <th className="py-1 pr-3 font-medium">Result</th>
+                  <th className="py-1 pr-3 text-right font-medium">Time</th>
+                  <th className="py-1 font-medium">Detail</th>
+                </tr>
+              </thead>
+              <tbody>
+                {toolCalls.map((c, i) => (
+                  <tr key={String(c.call_id ?? i)} className="border-t border-line align-top">
+                    <td className="py-1.5 pr-3 font-mono">{String(c.tool)}</td>
+                    <td className={`py-1.5 pr-3 ${c.ok ? 'text-ok' : 'text-danger'}`}>{c.ok ? (c.deduplicated ? 'already applied' : 'ok') : 'not run'}</td>
+                    <td className="py-1.5 pr-3 text-right font-mono">{typeof c.duration_ms === 'number' ? `${c.duration_ms} ms` : ''}</td>
+                    <td className="max-w-0 truncate py-1.5 font-mono text-muted" title={String(c.ok ? c.preview : c.error)}>
+                      {String(c.ok ? c.preview : c.error)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
+      {sources.length > 0 ? (
+        <div>
+          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Sources</p>
+          <ul className="space-y-1">
+            {sources.map((s, i) => (
+              <li key={i} className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0">
+                  {String(s.title ?? 'untitled')}
+                  <span className="ml-2 break-all font-mono text-xs text-muted">{String(s.source ?? '')}</span>
+                </span>
+                {typeof s.score === 'number' ? <span className="shrink-0 font-mono text-xs text-muted">{s.score.toFixed(3)}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {Object.keys(rest).length > 0 ? (
         <pre className="max-h-72 overflow-auto rounded-md bg-surface-2 p-3 font-mono text-xs">{JSON.stringify(rest, null, 2)}</pre>
       ) : null}

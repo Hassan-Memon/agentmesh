@@ -13,10 +13,16 @@ import {
   AgentInfo,
   AgentServiceClient,
   CancelRunRequest,
+  GetKnowledgeStatsResponse,
   GetRunResponse,
   GrpcRunEvent,
+  IngestDocumentRequest,
+  IngestDocumentResponse,
   ResumeRunRequest,
+  SearchKnowledgeRequest,
+  SearchKnowledgeResponse,
   StartRunRequest,
+  ToolInfo,
 } from './types';
 
 interface AgentMeshPackage {
@@ -82,6 +88,31 @@ export class AgentGrpcClient implements OnModuleDestroy {
   cancelRun(request: CancelRunRequest): Promise<GetRunResponse> {
     return new Promise((resolve, reject) => {
       this.client.CancelRun(request, (err, res) => (err ? reject(err) : resolve(res)));
+    });
+  }
+
+  listTools(): Promise<ToolInfo[]> {
+    return new Promise((resolve, reject) => {
+      this.client.ListTools({}, (err, res) => (err ? reject(err) : resolve(res.tools ?? [])));
+    });
+  }
+
+  /** Chunks and embeds in the runtime; a large document takes a few seconds. */
+  ingestDocument(request: IngestDocumentRequest): Promise<IngestDocumentResponse> {
+    return new Promise((resolve, reject) => {
+      this.client.IngestDocument(request, (err, res) => (err ? reject(err) : resolve(res)));
+    });
+  }
+
+  searchKnowledge(request: SearchKnowledgeRequest): Promise<SearchKnowledgeResponse> {
+    return new Promise((resolve, reject) => {
+      this.client.SearchKnowledge(request, (err, res) => (err ? reject(err) : resolve(res)));
+    });
+  }
+
+  getKnowledgeStats(request: { namespace?: string } = {}): Promise<GetKnowledgeStatsResponse> {
+    return new Promise((resolve, reject) => {
+      this.client.GetKnowledgeStats(request, (err, res) => (err ? reject(err) : resolve(res)));
     });
   }
 

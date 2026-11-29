@@ -2,13 +2,16 @@
 // global ValidationPipe (main.ts) before the controller method is called.
 import { IsInt, IsObject, IsOptional, IsString, Length, Matches, Max, Min } from 'class-validator';
 
+/** Characters accepted as a run's input. Matches the runtime's RUN_MAX_INPUT_CHARS default. */
+export const MAX_RUN_INPUT_CHARS = 8000;
+
 export class StartRunDto {
   @IsString()
   @Matches(/^[a-z][a-z0-9_-]{1,63}$/, { message: 'agent must be a registry name such as "researcher"' })
   agent!: string;
 
   @IsString()
-  @Length(1, 20_000)
+  @Length(1, MAX_RUN_INPUT_CHARS)
   input!: string;
 
   @IsOptional()

@@ -15,7 +15,12 @@ export type RunEventType =
   | 'FAILED'
   | 'LOG'
   | 'CANCELLED'
-  | 'BUDGET_EXCEEDED';
+  | 'BUDGET_EXCEEDED'
+  | 'TOOL_CALL'
+  | 'TOOL_RESULT';
+
+/** Characters accepted as a run's input (gateway StartRunDto and runtime RUN_MAX_INPUT_CHARS). */
+export const MAX_RUN_INPUT_CHARS = 8000;
 
 export interface TokenUsage {
   prompt_tokens: number;
@@ -56,4 +61,50 @@ export interface RunEvent {
   usage: TokenUsage | null;
   /** Echo of the run's metadata (the gateway always sends it; older events may omit it). */
   metadata?: Record<string, string>;
+}
+
+export interface KnowledgeHit {
+  id: string;
+  content: string;
+  /** Cosine similarity; compare it with SearchResult.minScore, not across embedding models. */
+  score: number;
+  title: string;
+  source: string;
+  heading: string;
+  chunkIndex: number;
+}
+
+export interface SearchResult {
+  hits: KnowledgeHit[];
+  minScore: number;
+  embeddingModel: string;
+  durationMs: number;
+}
+
+export interface KnowledgeStats {
+  namespace: string;
+  documents: number;
+  chunks: number;
+  embeddingModel: string;
+  embeddingDim: number;
+  minScore: number;
+  store: string;
+  limits: Record<string, number>;
+}
+
+export interface IngestResult {
+  source: string;
+  title: string;
+  outcome: 'inserted' | 'replaced' | 'unchanged';
+  chunks: number;
+  chars: number;
+  docHash: string;
+}
+
+export interface Tool {
+  name: string;
+  description: string;
+  sideEffect: boolean;
+  requiresApproval: boolean;
+  parameters: Record<string, unknown>;
 }
