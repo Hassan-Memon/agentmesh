@@ -81,7 +81,7 @@ All notable changes to AgentMesh are recorded here. The format follows
 - 14 runtime tests (`tests/test_durability.py`), 2 gRPC tests, 3 bus tests and 12 gateway tests
   for the above.
 - Docs: ADR-0006 and ADR-0007; the learn track (walkthrough, trade-offs, concepts on
-  checkpoints, brokers, WebSockets and Next.js, new exercises 4b, 5b, 11, 11b), the talk track,
+  checkpoints, brokers, WebSockets and Next.js, new exercises 4b, 5b, 11, 11b), the
   deploy guide and package READMEs updated.
 
 - `infra/smoke.sh`: end-to-end check of restart recovery, cancel, budget and idempotency against
@@ -143,8 +143,7 @@ code was removed and the repository was rebuilt as AgentMesh.
 - **CI:** GitHub Actions lint and test the runtime, the bus, the gateway and the dashboard, and
   validate the Compose file.
 - **Documentation:** five architecture decision records, positioning, a free-tier deploy guide,
-  a teaching track in `docs/learn/`, and a cross-product curriculum in `docs/curriculum/` on
-  architecture, system design, market, marketing, selling and job hunting.
+  and a teaching track in `docs/learn/`.
 
 ### Fixed
 - The gateway no longer blocks startup when Postgres is unreachable.
