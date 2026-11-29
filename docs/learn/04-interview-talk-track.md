@@ -36,8 +36,8 @@ Close with what breaks first at 10x (lesson 02).
 
 ## Numbers to quote
 
-- 3 agents, 4 RPCs, 10 event types, 6 run statuses.
-- 24 offline runtime tests in under 10 s; 11 gateway Jest tests with mocked gRPC and Prisma.
+- 39 offline runtime tests in under 10 s; 23 gateway Jest tests with mocked gRPC and Prisma.
+- 5 RPCs, 11 event types, 7 run statuses.
 - A researcher run emits 7 events; a reviewer run emits 12 (6 before the pause, 6 after).
 - Context budget 6000 tokens by default, tiktoken with a chars/4 fallback.
 - At-least-once delivery, deduplicated by per-run `seq`; event log upserts on `(runId, seq)`.
@@ -58,6 +58,10 @@ runtime knowing them. If the bus is down, the stream still works.
 
 **4. The runtime dies while a run awaits approval. Then what?** Nothing is lost: the
 checkpoint is in Postgres keyed by run id and any runtime sharing the database can resume it.
+The runtime's own run store is only a cache; on a miss `RunEngine.lookup()` rebuilds the record
+from `graph.aget_state()` and the gateway passes `last_seq` so numbering continues (ADR-0006).
+I found this was broken on 29 November while re-reading my own code, and fixed it with a test
+that resumes on a second engine sharing only the checkpointer.
 
 **5. Why Nest over plain Express?** Modules, DI, DTO validation, WebSocket gateways and a
 testing module for mocked service tests. It is Express underneath.
@@ -77,6 +81,15 @@ what it trimmed.
 id in `metadata`, which already rides on every event, plus a `tenantId` column. The runtime
 does not change.
 
-**10. What would you do with more time?** Generate TypeScript types from the proto,
-summarise instead of drop in the budgeter, stream tokens to the dashboard, add Testcontainers
-integration tests, and an idempotency key on `POST /runs`.
+**10. How do you stop a run, and how do you bound what it spends?** `CancelRun` cancels the
+asyncio task driving the graph and `aclosing()` shuts the LangGraph stream, so the in-flight model
+call dies; the stream ends with one `CANCELLED` event. `max_total_tokens` is checked after every
+usage report; passing it raises inside the stream and ends the run with `BUDGET_EXCEEDED`. Both
+are ordinary events in the trace. `POST /runs` takes an `Idempotency-Key` so retries never start
+a second run.
+
+**11. What would you do with more time?** A typed tool layer with an effect-id ledger so a
+native action replayed after a crash is a no-op; a lead agent that delegates to specialists with
+private contexts and shared revisioned state; dollar budgets from a per-model pricing table;
+logical model roles with pinned versions and fallback chains; a golden-task evaluation suite;
+generated TypeScript types from the proto; token streaming to the dashboard.

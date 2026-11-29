@@ -1,6 +1,8 @@
 // Shapes returned by the gateway REST API and pushed over the /runs WebSocket namespace.
 
-export type RunStatus = 'QUEUED' | 'RUNNING' | 'WAITING_APPROVAL' | 'COMPLETED' | 'FAILED' | 'REJECTED';
+export type RunStatus = 'QUEUED' | 'RUNNING' | 'WAITING_APPROVAL' | 'COMPLETED' | 'FAILED' | 'REJECTED' | 'CANCELLED';
+
+export const TERMINAL_STATUSES: ReadonlySet<RunStatus> = new Set<RunStatus>(['COMPLETED', 'FAILED', 'REJECTED', 'CANCELLED']);
 
 export type RunEventType =
   | 'RUN_STARTED'
@@ -11,7 +13,9 @@ export type RunEventType =
   | 'RESUMED'
   | 'DONE'
   | 'FAILED'
-  | 'LOG';
+  | 'LOG'
+  | 'CANCELLED'
+  | 'BUDGET_EXCEEDED';
 
 export interface TokenUsage {
   prompt_tokens: number;

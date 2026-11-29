@@ -29,7 +29,12 @@ service AgentService {
   rpc ResumeRun(ResumeRunRequest) returns (stream RunEvent);
 
   // Returns the runtime's current view of a run (status, output, pending interrupt).
+  // After a runtime restart the view is rebuilt from the LangGraph checkpoint.
   rpc GetRun(GetRunRequest) returns (GetRunResponse);
+
+  // Stops a RUNNING run at the next opportunity (the in-flight model call is
+  // cancelled) or marks a WAITING_APPROVAL run as CANCELLED. Idempotent.
+  rpc CancelRun(CancelRunRequest) returns (GetRunResponse);
 }
 
 // ---------------------------------------------------------------------------
@@ -69,6 +74,10 @@ message StartRunRequest {
   string input = 3;
   // Optional key/value metadata (tenant, user id, trace id) echoed back on events.
   map<string, string> metadata = 4;
+  // Hard cap on total tokens (prompt + completion) for the whole run, including
+  // resumes. 0 means "use the runtime default" (RUN_MAX_TOTAL_TOKENS, 0 = unlimited).
+  // When exceeded the run stops with a BUDGET_EXCEEDED event and status FAILED.
+  int32 max_total_tokens = 5;
 }
 
 message ResumeRunRequest {
@@ -79,10 +88,20 @@ message ResumeRunRequest {
   string feedback = 3;
   // Optional JSON blob for structured resume values (edited drafts, selections).
   string resume_payload_json = 4;
+  // Highest event seq the caller has already persisted for this run. When the
+  // runtime restarted and lost its in-memory view, numbering continues from here
+  // so the event log's (run_id, seq) uniqueness still holds.
+  int64 last_seq = 5;
 }
 
 message GetRunRequest {
   string run_id = 1;
+}
+
+message CancelRunRequest {
+  string run_id = 1;
+  // Free-text reason recorded on the CANCELLED event.
+  string reason = 2;
 }
 
 enum RunStatus {
@@ -93,6 +112,7 @@ enum RunStatus {
   RUN_STATUS_COMPLETED = 4;
   RUN_STATUS_FAILED = 5;
   RUN_STATUS_REJECTED = 6;
+  RUN_STATUS_CANCELLED = 7;
 }
 
 message GetRunResponse {
@@ -125,6 +145,10 @@ enum RunEventType {
   FAILED = 8;
   // Free-form log line from a node (debugging, progress text).
   LOG = 9;
+  // The run was stopped by CancelRun. Terminal; the checkpoint is kept for inspection.
+  CANCELLED = 10;
+  // Cumulative token usage passed max_total_tokens. Terminal; status becomes FAILED.
+  BUDGET_EXCEEDED = 11;
 }
 
 // Token usage reported by the model provider, aggregated per node or per run.

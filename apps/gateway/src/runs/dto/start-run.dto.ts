@@ -1,6 +1,6 @@
 // DTO = the validated shape of a request body. class-validator decorators run inside the
 // global ValidationPipe (main.ts) before the controller method is called.
-import { IsObject, IsOptional, IsString, Length, Matches } from 'class-validator';
+import { IsInt, IsObject, IsOptional, IsString, Length, Matches, Max, Min } from 'class-validator';
 
 export class StartRunDto {
   @IsString()
@@ -14,4 +14,11 @@ export class StartRunDto {
   @IsOptional()
   @IsObject()
   metadata?: Record<string, string>;
+
+  /** Hard cap on total tokens (prompt + completion) for the whole run. Omit for the runtime default. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(10_000_000)
+  maxTotalTokens?: number;
 }

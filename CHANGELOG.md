@@ -4,6 +4,28 @@ All notable changes to AgentMesh are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Recovery after a runtime restart.** The runtime's in-memory run store is now a cache: on a
+  miss, `ResumeRun` and `GetRun` rebuild the run from the LangGraph checkpoint (agent name,
+  metadata and token cap are stored in graph state). The gateway passes `last_seq` on resume so
+  event numbering continues. A paused run really does survive `docker compose restart
+  agent-runtime` now. (ADR-0006)
+- **Cancellation.** `CancelRun` RPC, `POST /runs/:id/cancel`, `CANCELLED` status and event, and a
+  Cancel button on the run page. A running run has its in-flight model call cancelled; a waiting
+  run is finalised; finished runs are a no-op.
+- **Token budgets.** `max_total_tokens` on `StartRun` (`maxTotalTokens` on `POST /runs`, default
+  `RUN_MAX_TOTAL_TOKENS`). When cumulative usage passes the cap the graph is closed and the run
+  ends with a `BUDGET_EXCEEDED` event and status `FAILED`. The run form has a budget field.
+- **Idempotent starts.** `POST /runs` honours an `Idempotency-Key` header backed by a unique
+  column; retries return the first run. The dashboard sends a fresh key per submit.
+- 14 runtime tests (`tests/test_durability.py`), 2 gRPC tests and 12 gateway tests for the above.
+
+### Changed
+- Prisma migration `20261129000000_cancel_and_idempotency` adds `CANCELLED` to `RunStatus` and
+  `Run.idempotencyKey`.
+
 ## [0.1.0] - 2026-11-10
 
 First public release. This repository previously held FastAPI book exercises from 2023. That

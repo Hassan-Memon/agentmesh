@@ -76,3 +76,31 @@ async def test_error_status_codes(stub) -> None:
     with pytest.raises(grpc.aio.AioRpcError) as exc:
         [e async for e in stub.ResumeRun(agent_pb2.ResumeRunRequest(run_id="g4", approved=True))]
     assert exc.value.code() == grpc.StatusCode.FAILED_PRECONDITION
+
+
+async def test_cancel_run_over_grpc(stub) -> None:
+    start = [
+        e async for e in stub.StartRun(agent_pb2.StartRunRequest(run_id="g5", agent="reviewer", input="txt"))
+    ]
+    assert start[-1].type == agent_pb2.INTERRUPT
+    cancelled = await stub.CancelRun(agent_pb2.CancelRunRequest(run_id="g5", reason="changed my mind"))
+    assert cancelled.status == agent_pb2.RUN_STATUS_CANCELLED
+    # idempotent
+    again = await stub.CancelRun(agent_pb2.CancelRunRequest(run_id="g5"))
+    assert again.status == agent_pb2.RUN_STATUS_CANCELLED
+    with pytest.raises(grpc.aio.AioRpcError) as exc:
+        await stub.CancelRun(agent_pb2.CancelRunRequest(run_id="missing"))
+    assert exc.value.code() == grpc.StatusCode.NOT_FOUND
+
+
+async def test_budget_over_grpc(stub) -> None:
+    events = [
+        e
+        async for e in stub.StartRun(
+            agent_pb2.StartRunRequest(run_id="g6", agent="writer", input="x", max_total_tokens=1)
+        )
+    ]
+    assert events[-1].type == agent_pb2.BUDGET_EXCEEDED
+    run = await stub.GetRun(agent_pb2.GetRunRequest(run_id="g6"))
+    assert run.status == agent_pb2.RUN_STATUS_FAILED
+    assert "budget" in run.error

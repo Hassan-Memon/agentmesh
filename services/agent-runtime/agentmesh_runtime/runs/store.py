@@ -18,6 +18,9 @@ STATUS_WAITING_APPROVAL = "WAITING_APPROVAL"
 STATUS_COMPLETED = "COMPLETED"
 STATUS_FAILED = "FAILED"
 STATUS_REJECTED = "REJECTED"
+STATUS_CANCELLED = "CANCELLED"
+
+TERMINAL_STATUSES = frozenset({STATUS_COMPLETED, STATUS_FAILED, STATUS_REJECTED, STATUS_CANCELLED})
 
 
 def _now() -> str:
@@ -41,6 +44,16 @@ class RunRecord:
     created_at: str = field(default_factory=_now)
     updated_at: str = field(default_factory=_now)
 
+    # Hard cap on cumulative total_tokens for the run (0 = unlimited).
+    max_total_tokens: int = 0
+    # Set by RunEngine.cancel_run; checked when the stream is interrupted.
+    cancel_requested: bool = False
+    cancel_reason: str = ""
+    # The asyncio task currently driving this run's graph, so cancel_run can interrupt it.
+    task: Any = None
+    # True when this record was rebuilt from a checkpoint after a runtime restart.
+    recovered: bool = False
+
     def next_seq(self) -> int:
         self.seq += 1
         return self.seq
@@ -48,6 +61,13 @@ class RunRecord:
     def add_usage(self, usage: dict[str, int]) -> None:
         for key in self.usage:
             self.usage[key] += int(usage.get(key, 0))
+
+    def over_budget(self) -> bool:
+        return self.max_total_tokens > 0 and self.usage["total_tokens"] > self.max_total_tokens
+
+    @property
+    def is_terminal(self) -> bool:
+        return self.status in TERMINAL_STATUSES
 
 
 class RunStore:

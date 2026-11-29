@@ -68,6 +68,16 @@ export class EventLogService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  /** Highest persisted seq for a run, 0 when none. Passed to ResumeRun as `last_seq`. */
+  async lastSeq(runId: string): Promise<number> {
+    if (this.collection) {
+      const doc = await this.collection.find({ runId }).sort({ seq: -1 }).limit(1).next();
+      return doc?.seq ?? 0;
+    }
+    const row = await this.prisma.runEvent.findFirst({ where: { runId }, orderBy: { seq: 'desc' }, select: { seq: true } });
+    return row?.seq ?? 0;
+  }
+
   async list(runId: string): Promise<RunEventDto[]> {
     if (this.collection) {
       const docs = await this.collection.find({ runId }).sort({ seq: 1 }).toArray();

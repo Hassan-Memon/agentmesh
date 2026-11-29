@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     # Context-window budget applied before every model call (see context.py).
     context_budget_tokens: int = 6000
 
+    # Default hard cap on total tokens per run when StartRun does not set one. 0 = unlimited.
+    run_max_total_tokens: int = 0
+
     # Max events kept in the in-process run store per run (the gateway persists the full log).
     run_store_max_events: int = 500
 

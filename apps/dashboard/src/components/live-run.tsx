@@ -7,11 +7,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
 import { getRunsSocket } from '@/lib/socket';
-import type { Run, RunEvent } from '@/lib/types';
+import { TERMINAL_STATUSES, type Run, type RunEvent } from '@/lib/types';
 import { ApprovalCard } from './approval-card';
+import { CancelButton } from './cancel-button';
 import { Timeline } from './timeline';
 
-const STATUS_EVENTS = new Set(['RUN_STARTED', 'INTERRUPT', 'RESUMED', 'DONE', 'FAILED']);
+const STATUS_EVENTS = new Set(['RUN_STARTED', 'INTERRUPT', 'RESUMED', 'DONE', 'FAILED', 'CANCELLED', 'BUDGET_EXCEEDED']);
 
 export function LiveRun({ initialRun, initialEvents }: { initialRun: Run; initialEvents: RunEvent[] }) {
   const [run, setRun] = useState<Run>(initialRun);
@@ -54,7 +55,7 @@ export function LiveRun({ initialRun, initialEvents }: { initialRun: Run; initia
   }, [initialRun.id, refresh]);
 
   const totalTokens = useMemo(() => run.usage?.total_tokens ?? events.filter((e) => e.type === 'TOKEN_USAGE').reduce((n, e) => n + (e.usage?.total_tokens ?? 0), 0), [run.usage, events]);
-  const isTerminal = run.status === 'COMPLETED' || run.status === 'FAILED' || run.status === 'REJECTED';
+  const isTerminal = TERMINAL_STATUSES.has(run.status);
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -64,12 +65,15 @@ export function LiveRun({ initialRun, initialEvents }: { initialRun: Run; initia
         ) : null}
 
         <section className="card p-5">
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="text-base font-semibold">Timeline</h2>
-            <span className="flex items-center gap-1.5 text-xs text-muted">
-              <span className={`inline-block h-1.5 w-1.5 rounded-full ${connected ? 'bg-ok' : 'bg-danger'}`} aria-hidden />
-              {connected ? 'live' : 'reconnecting'}
-            </span>
+            <div className="flex items-center gap-3">
+              {!isTerminal ? <CancelButton runId={run.id} onCancelled={refresh} /> : null}
+              <span className="flex items-center gap-1.5 text-xs text-muted">
+                <span className={`inline-block h-1.5 w-1.5 rounded-full ${connected ? 'bg-ok' : 'bg-danger'}`} aria-hidden />
+                {connected ? 'live' : 'reconnecting'}
+              </span>
+            </div>
           </div>
           <Timeline events={events} live={!isTerminal} />
         </section>
@@ -100,7 +104,10 @@ export function LiveRun({ initialRun, initialEvents }: { initialRun: Run; initia
             <dt className="text-muted">Events</dt>
             <dd className="text-right font-mono">{events.length}</dd>
             <dt className="text-muted">Tokens</dt>
-            <dd className="text-right font-mono">{totalTokens}</dd>
+            <dd className="text-right font-mono">
+              {totalTokens}
+              {typeof run.metadata?.max_total_tokens === 'string' ? <span className="text-muted"> / {run.metadata.max_total_tokens}</span> : null}
+            </dd>
             <dt className="text-muted">Nodes run</dt>
             <dd className="text-right font-mono">{events.filter((e) => e.type === 'NODE_FINISHED').length}</dd>
             <dt className="text-muted">Updated</dt>

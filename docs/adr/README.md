@@ -10,6 +10,7 @@ never edited after acceptance (supersede with a new ADR instead).
 | [0003](0003-nest-gateway-python-agents.md) | Nest.js for the gateway, Python for the agents |
 | [0004](0004-postgres-checkpoints-and-pgvector-first.md) | Postgres checkpoints and pgvector first; dedicated vector DB later |
 | [0005](0005-human-in-the-loop-design.md) | Human-in-the-loop via LangGraph interrupt() and a resumable run |
+| [0006](0006-cancel-budget-recovery.md) | Cancellation, token budgets and recovery after a runtime restart |
 
 Template for new records:
 

@@ -37,10 +37,16 @@ const gatewayApi = {
   runs: (limit = 50) => request<Run[]>(`/runs?limit=${limit}`),
   run: (id: string) => request<Run>(`/runs/${id}`),
   runEvents: (id: string) => request<RunEvent[]>(`/runs/${id}/events`),
-  startRun: (body: { agent: string; input: string; metadata?: Record<string, string> }) =>
-    request<Run>('/runs', { method: 'POST', body: JSON.stringify(body) }),
+  startRun: (body: { agent: string; input: string; metadata?: Record<string, string>; maxTotalTokens?: number }, idempotencyKey?: string) =>
+    request<Run>('/runs', {
+      method: 'POST',
+      body: JSON.stringify(body),
+      headers: idempotencyKey ? { 'idempotency-key': idempotencyKey } : {},
+    }),
   approve: (id: string, body: { approved: boolean; feedback?: string }) =>
     request<Run>(`/runs/${id}/approve`, { method: 'POST', body: JSON.stringify(body) }),
+  cancel: (id: string, body: { reason?: string } = {}) =>
+    request<Run>(`/runs/${id}/cancel`, { method: 'POST', body: JSON.stringify(body) }),
 };
 
 export const api: typeof gatewayApi = DEMO_MODE ? demoApi : gatewayApi;

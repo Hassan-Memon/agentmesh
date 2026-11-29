@@ -12,6 +12,7 @@ import { AppConfigService } from '../config/app-config.service';
 import {
   AgentInfo,
   AgentServiceClient,
+  CancelRunRequest,
   GetRunResponse,
   GrpcRunEvent,
   ResumeRunRequest,
@@ -75,6 +76,12 @@ export class AgentGrpcClient implements OnModuleDestroy {
   getRun(runId: string): Promise<GetRunResponse> {
     return new Promise((resolve, reject) => {
       this.client.GetRun({ run_id: runId }, (err, res) => (err ? reject(err) : resolve(res)));
+    });
+  }
+
+  cancelRun(request: CancelRunRequest): Promise<GetRunResponse> {
+    return new Promise((resolve, reject) => {
+      this.client.CancelRun(request, (err, res) => (err ? reject(err) : resolve(res)));
     });
   }
 

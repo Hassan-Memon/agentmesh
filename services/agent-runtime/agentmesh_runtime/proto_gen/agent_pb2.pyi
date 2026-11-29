@@ -16,6 +16,7 @@ class RunStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     RUN_STATUS_COMPLETED: _ClassVar[RunStatus]
     RUN_STATUS_FAILED: _ClassVar[RunStatus]
     RUN_STATUS_REJECTED: _ClassVar[RunStatus]
+    RUN_STATUS_CANCELLED: _ClassVar[RunStatus]
 
 class RunEventType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -29,6 +30,8 @@ class RunEventType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     DONE: _ClassVar[RunEventType]
     FAILED: _ClassVar[RunEventType]
     LOG: _ClassVar[RunEventType]
+    CANCELLED: _ClassVar[RunEventType]
+    BUDGET_EXCEEDED: _ClassVar[RunEventType]
 RUN_STATUS_UNSPECIFIED: RunStatus
 RUN_STATUS_QUEUED: RunStatus
 RUN_STATUS_RUNNING: RunStatus
@@ -36,6 +39,7 @@ RUN_STATUS_WAITING_APPROVAL: RunStatus
 RUN_STATUS_COMPLETED: RunStatus
 RUN_STATUS_FAILED: RunStatus
 RUN_STATUS_REJECTED: RunStatus
+RUN_STATUS_CANCELLED: RunStatus
 RUN_EVENT_TYPE_UNSPECIFIED: RunEventType
 RUN_STARTED: RunEventType
 NODE_STARTED: RunEventType
@@ -46,6 +50,8 @@ RESUMED: RunEventType
 DONE: RunEventType
 FAILED: RunEventType
 LOG: RunEventType
+CANCELLED: RunEventType
+BUDGET_EXCEEDED: RunEventType
 
 class ListAgentsRequest(_message.Message):
     __slots__ = ()
@@ -72,7 +78,7 @@ class AgentInfo(_message.Message):
     def __init__(self, name: _Optional[str] = ..., description: _Optional[str] = ..., version: _Optional[str] = ..., capabilities: _Optional[_Iterable[str]] = ..., requires_approval: _Optional[bool] = ...) -> None: ...
 
 class StartRunRequest(_message.Message):
-    __slots__ = ("run_id", "agent", "input", "metadata")
+    __slots__ = ("run_id", "agent", "input", "metadata", "max_total_tokens")
     class MetadataEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -84,29 +90,41 @@ class StartRunRequest(_message.Message):
     AGENT_FIELD_NUMBER: _ClassVar[int]
     INPUT_FIELD_NUMBER: _ClassVar[int]
     METADATA_FIELD_NUMBER: _ClassVar[int]
+    MAX_TOTAL_TOKENS_FIELD_NUMBER: _ClassVar[int]
     run_id: str
     agent: str
     input: str
     metadata: _containers.ScalarMap[str, str]
-    def __init__(self, run_id: _Optional[str] = ..., agent: _Optional[str] = ..., input: _Optional[str] = ..., metadata: _Optional[_Mapping[str, str]] = ...) -> None: ...
+    max_total_tokens: int
+    def __init__(self, run_id: _Optional[str] = ..., agent: _Optional[str] = ..., input: _Optional[str] = ..., metadata: _Optional[_Mapping[str, str]] = ..., max_total_tokens: _Optional[int] = ...) -> None: ...
 
 class ResumeRunRequest(_message.Message):
-    __slots__ = ("run_id", "approved", "feedback", "resume_payload_json")
+    __slots__ = ("run_id", "approved", "feedback", "resume_payload_json", "last_seq")
     RUN_ID_FIELD_NUMBER: _ClassVar[int]
     APPROVED_FIELD_NUMBER: _ClassVar[int]
     FEEDBACK_FIELD_NUMBER: _ClassVar[int]
     RESUME_PAYLOAD_JSON_FIELD_NUMBER: _ClassVar[int]
+    LAST_SEQ_FIELD_NUMBER: _ClassVar[int]
     run_id: str
     approved: bool
     feedback: str
     resume_payload_json: str
-    def __init__(self, run_id: _Optional[str] = ..., approved: _Optional[bool] = ..., feedback: _Optional[str] = ..., resume_payload_json: _Optional[str] = ...) -> None: ...
+    last_seq: int
+    def __init__(self, run_id: _Optional[str] = ..., approved: _Optional[bool] = ..., feedback: _Optional[str] = ..., resume_payload_json: _Optional[str] = ..., last_seq: _Optional[int] = ...) -> None: ...
 
 class GetRunRequest(_message.Message):
     __slots__ = ("run_id",)
     RUN_ID_FIELD_NUMBER: _ClassVar[int]
     run_id: str
     def __init__(self, run_id: _Optional[str] = ...) -> None: ...
+
+class CancelRunRequest(_message.Message):
+    __slots__ = ("run_id", "reason")
+    RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    run_id: str
+    reason: str
+    def __init__(self, run_id: _Optional[str] = ..., reason: _Optional[str] = ...) -> None: ...
 
 class GetRunResponse(_message.Message):
     __slots__ = ("run_id", "agent", "status", "output_json", "interrupt_json", "usage", "error")

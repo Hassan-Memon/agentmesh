@@ -16,6 +16,7 @@ export function RunForm({ agents }: { agents: Agent[] }) {
   const router = useRouter();
   const [agent, setAgent] = useState(agents[0]?.name ?? 'researcher');
   const [input, setInput] = useState(examples[agents[0]?.name ?? 'researcher'] ?? '');
+  const [budget, setBudget] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,7 +27,11 @@ export function RunForm({ agents }: { agents: Agent[] }) {
     setBusy(true);
     setError(null);
     try {
-      const run = await api.startRun({ agent, input, metadata: { source: 'dashboard' } });
+      const maxTotalTokens = budget.trim() ? Number(budget) : undefined;
+      const metadata: Record<string, string> = { source: 'dashboard' };
+      if (maxTotalTokens) metadata.max_total_tokens = String(maxTotalTokens);
+      // A fresh key per submit: a retried request (double click, flaky network) returns the same run.
+      const run = await api.startRun({ agent, input, metadata, maxTotalTokens }, crypto.randomUUID());
       router.push(`/runs/${run.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -66,6 +71,23 @@ export function RunForm({ agents }: { agents: Agent[] }) {
           Task
         </label>
         <textarea id="input" className="input mt-2 min-h-36" value={input} onChange={(e) => setInput(e.target.value)} required />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium" htmlFor="budget">
+          Token budget <span className="font-normal text-muted">(optional)</span>
+        </label>
+        <input
+          id="budget"
+          type="number"
+          min={1}
+          step={1}
+          className="input mt-2 w-48"
+          value={budget}
+          onChange={(e) => setBudget(e.target.value)}
+          placeholder="e.g. 2000"
+        />
+        <p className="mt-1 text-xs text-muted">Hard cap on prompt + completion tokens for the whole run. The run stops with BUDGET_EXCEEDED when passed.</p>
       </div>
 
       {error ? <p className="text-sm text-danger">{error}</p> : null}

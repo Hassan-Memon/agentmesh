@@ -31,6 +31,7 @@ STATUS_TO_PROTO = {
     "COMPLETED": agent_pb2.RUN_STATUS_COMPLETED,
     "FAILED": agent_pb2.RUN_STATUS_FAILED,
     "REJECTED": agent_pb2.RUN_STATUS_REJECTED,
+    "CANCELLED": agent_pb2.RUN_STATUS_CANCELLED,
 }
 
 
@@ -78,7 +79,11 @@ class AgentService(agent_pb2_grpc.AgentServiceServicer):
             await context.abort(grpc.StatusCode.ALREADY_EXISTS, f"run {request.run_id} already exists")
         try:
             stream = self.engine.start_run(
-                request.run_id, request.agent, request.input, dict(request.metadata)
+                request.run_id,
+                request.agent,
+                request.input,
+                dict(request.metadata),
+                max_total_tokens=int(request.max_total_tokens),
             )
             async for event in stream:
                 yield event_to_proto(event)
@@ -95,7 +100,9 @@ class AgentService(agent_pb2_grpc.AgentServiceServicer):
             except json.JSONDecodeError:
                 await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "resume_payload_json is not valid JSON")
         try:
-            stream = self.engine.resume_run(request.run_id, request.approved, request.feedback, payload)
+            stream = self.engine.resume_run(
+                request.run_id, request.approved, request.feedback, payload, last_seq=int(request.last_seq)
+            )
             async for event in stream:
                 yield event_to_proto(event)
         except KeyError as exc:
@@ -106,10 +113,23 @@ class AgentService(agent_pb2_grpc.AgentServiceServicer):
     async def GetRun(
         self, request: agent_pb2.GetRunRequest, context: grpc.aio.ServicerContext
     ) -> agent_pb2.GetRunResponse:
-        record = self.engine.store.get(request.run_id)
+        record = await self.engine.lookup(request.run_id)
         if record is None:
             await context.abort(grpc.StatusCode.NOT_FOUND, f"unknown run {request.run_id}")
         assert record is not None
+        return self._run_response(record)
+
+    async def CancelRun(
+        self, request: agent_pb2.CancelRunRequest, context: grpc.aio.ServicerContext
+    ) -> agent_pb2.GetRunResponse:
+        try:
+            record = await self.engine.cancel_run(request.run_id, request.reason)
+        except KeyError as exc:
+            await context.abort(grpc.StatusCode.NOT_FOUND, str(exc))
+        return self._run_response(record)
+
+    @staticmethod
+    def _run_response(record) -> agent_pb2.GetRunResponse:  # noqa: ANN001
         return agent_pb2.GetRunResponse(
             run_id=record.run_id,
             agent=record.agent,

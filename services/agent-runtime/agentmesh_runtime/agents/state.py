@@ -26,8 +26,13 @@ def merge_usage(left: dict[str, int] | None, right: dict[str, int] | None) -> di
 
 class AgentState(TypedDict, total=False):
     run_id: str
+    # Registry name of the agent that owns this thread. Stored in the checkpoint so a
+    # runtime that restarted can rebuild its run record from state alone (engine.recover).
+    agent: str
     input: str
     metadata: dict[str, str]
+    # Token cap for the run; persisted so a resume after restart still enforces it.
+    max_total_tokens: int
 
     messages: Annotated[list[BaseMessage], add_messages]
     usage: Annotated[dict[str, int], merge_usage]

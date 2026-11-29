@@ -30,7 +30,11 @@ and leaves out the lock-in:
 - **Events, not polling.** Every node start, node finish, token usage report, interrupt and
   completion is a `RunEvent` on RabbitMQ (Kafka/Redpanda optional) and on a WebSocket.
 - **Humans in the loop by design.** The `reviewer` agent pauses with LangGraph `interrupt()`;
-  the dashboard shows an approval card; `POST /runs/:id/approve` resumes from the checkpoint.
+  the dashboard shows an approval card; `POST /runs/:id/approve` resumes from the checkpoint,
+  even after the runtime was restarted in between (the run record is rebuilt from the checkpoint).
+- **Bounded and stoppable.** `POST /runs/:id/cancel` stops a run mid-node; `maxTotalTokens` on
+  `POST /runs` ends it with `BUDGET_EXCEEDED` when the cap is passed; an `Idempotency-Key`
+  header makes retried starts return the same run.
 - **Memory with a strategy.** Short-term state in the graph, episodic memory in Postgres
   checkpoints, semantic memory in pgvector with an HNSW index, and a context-window budgeter
   that trims by token count.
@@ -171,14 +175,21 @@ npm ci && npm run dev                           # :3000
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/agents` | List registered agents (via gRPC `ListAgents`) |
-| POST | `/runs` | Start a run `{agent, input, metadata?}`; returns the run record |
+| POST | `/runs` | Start a run `{agent, input, metadata?, maxTotalTokens?}`; returns the run record. Optional `Idempotency-Key` header: a retry returns the same run |
 | GET | `/runs` | List recent runs |
 | GET | `/runs/:id` | Run record with status, output and interrupt payload |
 | GET | `/runs/:id/events` | Persisted event log for the run |
-| POST | `/runs/:id/approve` | Resume a run waiting on a human `{approved, feedback?}` |
+| POST | `/runs/:id/approve` | Resume a run waiting on a human `{approved, feedback?}`. Works after a runtime restart |
+| POST | `/runs/:id/cancel` | Stop a RUNNING or WAITING_APPROVAL run `{reason?}`; no-op on finished runs |
 | WS | `/runs` namespace | `join` a run id, receive `run.event` messages |
 
-The gRPC contract lives in [`proto/agentmesh/v1/agent.proto`](proto/agentmesh/v1/agent.proto).
+The gRPC contract lives in [`proto/agentmesh/v1/agent.proto`](proto/agentmesh/v1/agent.proto):
+`ListAgents`, `StartRun` (stream), `ResumeRun` (stream), `GetRun`, `CancelRun`.
+
+Run statuses: `QUEUED`, `RUNNING`, `WAITING_APPROVAL`, `COMPLETED`, `REJECTED`, `FAILED`, `CANCELLED`.
+Event types: `RUN_STARTED`, `NODE_STARTED`, `NODE_FINISHED`, `TOKEN_USAGE`, `INTERRUPT`, `RESUMED`,
+`DONE`, `FAILED`, `LOG`, `CANCELLED`, `BUDGET_EXCEEDED`. See
+[ADR-0006](docs/adr/0006-cancel-budget-recovery.md) for how cancel, budgets and restart recovery work.
 
 ## Free deploy path
 
@@ -213,7 +224,8 @@ Architecture decisions are in [`docs/adr/`](docs/adr/). Who this is for and why 
 
 MVP, version 0.1.0. See [CHANGELOG.md](CHANGELOG.md) for the full history.
 
-Verified: 24 agent-runtime tests, 9 event-bus tests and 11 gateway tests pass offline. The gateway
+Verified: 39 agent-runtime tests, 9 event-bus tests and 23 gateway tests pass offline, including
+resume after a runtime restart, cancellation during a model call, token budgets and idempotent starts. The gateway
 and dashboard build and lint cleanly, and all three Docker images build. The gateway talks to the
 Python runtime over real gRPC, and a human approval pause and resume works end to end over gRPC.
 The public demo was checked in a browser at desktop and phone widths.

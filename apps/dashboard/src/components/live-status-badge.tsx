@@ -18,7 +18,10 @@ function statusAfter(ev: RunEvent): RunStatus | null {
     case 'DONE':
       return ev.payload.status === 'REJECTED' ? 'REJECTED' : 'COMPLETED';
     case 'FAILED':
+    case 'BUDGET_EXCEEDED':
       return 'FAILED';
+    case 'CANCELLED':
+      return 'CANCELLED';
     default:
       return null;
   }

@@ -58,6 +58,11 @@ class AgentServiceStub:
                 request_serializer=agent__pb2.GetRunRequest.SerializeToString,
                 response_deserializer=agent__pb2.GetRunResponse.FromString,
                 _registered_method=True)
+        self.CancelRun = channel.unary_unary(
+                '/agentmesh.v1.AgentService/CancelRun',
+                request_serializer=agent__pb2.CancelRunRequest.SerializeToString,
+                response_deserializer=agent__pb2.GetRunResponse.FromString,
+                _registered_method=True)
 
 
 class AgentServiceServicer:
@@ -92,6 +97,15 @@ class AgentServiceServicer:
 
     def GetRun(self, request, context):
         """Returns the runtime's current view of a run (status, output, pending interrupt).
+        After a runtime restart the view is rebuilt from the LangGraph checkpoint.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def CancelRun(self, request, context):
+        """Stops a RUNNING run at the next opportunity (the in-flight model call is
+        cancelled) or marks a WAITING_APPROVAL run as CANCELLED. Idempotent.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -118,6 +132,11 @@ def add_AgentServiceServicer_to_server(servicer, server):
             'GetRun': grpc.unary_unary_rpc_method_handler(
                     servicer.GetRun,
                     request_deserializer=agent__pb2.GetRunRequest.FromString,
+                    response_serializer=agent__pb2.GetRunResponse.SerializeToString,
+            ),
+            'CancelRun': grpc.unary_unary_rpc_method_handler(
+                    servicer.CancelRun,
+                    request_deserializer=agent__pb2.CancelRunRequest.FromString,
                     response_serializer=agent__pb2.GetRunResponse.SerializeToString,
             ),
     }
@@ -232,6 +251,33 @@ class AgentService:
             target,
             '/agentmesh.v1.AgentService/GetRun',
             agent__pb2.GetRunRequest.SerializeToString,
+            agent__pb2.GetRunResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def CancelRun(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/agentmesh.v1.AgentService/CancelRun',
+            agent__pb2.CancelRunRequest.SerializeToString,
             agent__pb2.GetRunResponse.FromString,
             options,
             channel_credentials,

@@ -9,7 +9,7 @@
 // Runs live in sessionStorage so a refresh keeps them, including runs that are mid-flight: each
 // future event is stored with the wall-clock time it is due and rescheduled on load.
 import { ApiError } from '../errors';
-import type { Agent, Run, RunEvent, RunEventType, RunStatus, TokenUsage } from '../types';
+import { TERMINAL_STATUSES, type Agent, type Run, type RunEvent, type RunEventType, type RunStatus, type TokenUsage } from '../types';
 import { DEMO_AGENTS, researcherNodes, reviewerReview, SEED_INPUTS, summarizeUpdate, writerNodes, type NodeResult } from './data';
 
 const STORAGE_KEY = 'agentmesh-demo-v1';
@@ -65,8 +65,15 @@ export const demoApi = {
     return clone(ensure().events[id] ?? []);
   },
 
-  startRun: async (body: { agent: string; input: string; metadata?: Record<string, string> }): Promise<Run> => {
+  startRun: async (
+    body: { agent: string; input: string; metadata?: Record<string, string>; maxTotalTokens?: number },
+    idempotencyKey?: string,
+  ): Promise<Run> => {
     await latency();
+    if (idempotencyKey) {
+      const existing = ensure().runs.find((r) => r.metadata?.['idempotency_key'] === idempotencyKey);
+      if (existing) return clone(existing);
+    }
     const errors: string[] = [];
     if (typeof body.agent !== 'string' || !AGENT_NAME.test(body.agent)) errors.push('agent must be a registry name such as "researcher"');
     if (typeof body.input !== 'string' || body.input.length < 1 || body.input.length > 20_000) {
@@ -76,10 +83,11 @@ export const demoApi = {
 
     const s = ensure();
     const now = Date.now();
-    const run = newRun(uuid(), body.agent, body.input, body.metadata ?? null, now);
+    const metadata = { ...(body.metadata ?? {}), ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {}) };
+    const run = newRun(uuid(), body.agent, body.input, Object.keys(metadata).length ? metadata : null, now);
     s.runs.push(run);
     s.events[run.id] = [];
-    s.pending[run.id] = startPlan(run, now);
+    s.pending[run.id] = capPlan(startPlan(run, now), body.maxTotalTokens);
     if (s.pending[run.id]!.length === 0) {
       // Unknown agent: the runtime rejects StartRun before emitting anything, and the gateway
       // marks the run FAILED with the gRPC error message.
@@ -106,7 +114,45 @@ export const demoApi = {
     schedule();
     return clone(run);
   },
+
+  cancel: async (id: string, body: { reason?: string } = {}): Promise<Run> => {
+    await latency();
+    const s = ensure();
+    const run = requireRun(s, id);
+    if (TERMINAL_STATUSES.has(run.status)) return clone(run);
+    const reason = body.reason ?? '';
+    // The runtime drops whatever was still planned and emits one CANCELLED event.
+    const wasWaiting = run.status === 'WAITING_APPROVAL';
+    s.pending[id] = [{ at: Date.now() + 120, type: 'CANCELLED', node: '', payload: { reason, while: wasWaiting ? 'waiting_approval' : 'running' }, usage: cumulativeUsage(s.events[id] ?? []) }];
+    save();
+    schedule();
+    return clone(run);
+  },
 };
+
+/** Simulate max_total_tokens: once the running total passes the cap, replace the rest with BUDGET_EXCEEDED. */
+function capPlan(plan: Pending[], cap?: number): Pending[] {
+  if (!cap || cap <= 0) return plan;
+  let total = 0;
+  const out: Pending[] = [];
+  for (const p of plan) {
+    out.push(p);
+    if (p.type === 'TOKEN_USAGE' && p.usage) {
+      total += p.usage.total_tokens;
+      if (total > cap) {
+        out.push({
+          at: p.at + 20,
+          type: 'BUDGET_EXCEEDED',
+          node: '',
+          payload: { error: `token budget exceeded: ${total} > ${cap}`, max_total_tokens: cap, total_tokens: total },
+          usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: total },
+        });
+        return out;
+      }
+    }
+  }
+  return out;
+}
 
 /** Subscribe to every RunEvent the simulation emits. Used by the demo socket. */
 export function onDemoEvent(fn: Listener): () => void {
@@ -224,8 +270,16 @@ function applyStatus(run: Run, ev: RunEvent, at: number) {
       return touch();
     }
     case 'FAILED':
+    case 'BUDGET_EXCEEDED':
       run.status = 'FAILED';
       run.error = String(ev.payload.error ?? 'unknown error');
+      if (ev.usage) run.usage = ev.usage;
+      return touch();
+    case 'CANCELLED':
+      run.status = 'CANCELLED';
+      run.interrupt = null;
+      run.error = typeof ev.payload.reason === 'string' && ev.payload.reason ? ev.payload.reason : null;
+      if (ev.usage) run.usage = ev.usage;
       return touch();
   }
 }
