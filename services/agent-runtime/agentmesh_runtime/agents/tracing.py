@@ -25,7 +25,7 @@ def traced(node_name: str) -> Callable[[NodeFn], NodeFn]:
     def decorate(fn: NodeFn) -> NodeFn:
         @functools.wraps(fn)
         async def wrapper(state: AgentState) -> dict[str, Any]:
-            writer = _writer()
+            writer = stream_writer()
             writer({"type": "node_started", "node": node_name})
             started = time.perf_counter()
             try:
@@ -56,7 +56,8 @@ def traced(node_name: str) -> Callable[[NodeFn], NodeFn]:
     return decorate
 
 
-def _writer() -> Callable[[Any], None]:
+def stream_writer() -> Callable[[Any], None]:
+    """The current run's event writer, or a no-op outside a graph (unit tests)."""
     try:
         return get_stream_writer()
     except Exception:  # not running inside a graph (unit test calling the node directly)

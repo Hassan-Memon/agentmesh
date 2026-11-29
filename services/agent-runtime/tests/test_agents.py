@@ -12,9 +12,10 @@ def types(events: list[dict]) -> list[str]:
     return [e["type"] for e in events]
 
 
-def test_registry_has_three_agents_and_reviewer_requires_approval() -> None:
+def test_registry_lists_every_agent_and_reviewer_requires_approval() -> None:
     names = {a.name: a for a in list_agents()}
-    assert set(names) == {"researcher", "writer", "reviewer"}
+    assert set(names) == {"researcher", "writer", "reviewer", "engineer"}
+    assert "tools" in names["engineer"].capabilities
     assert names["reviewer"].requires_approval is True
     assert names["researcher"].requires_approval is False
 

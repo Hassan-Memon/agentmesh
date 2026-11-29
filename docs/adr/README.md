@@ -12,6 +12,8 @@ never edited after acceptance (supersede with a new ADR instead).
 | [0005](0005-human-in-the-loop-design.md) | Human-in-the-loop via LangGraph interrupt() and a resumable run |
 | [0006](0006-cancel-budget-recovery.md) | Cancellation, token budgets and recovery after a runtime restart |
 | [0007](0007-live-updates-independent-of-timing.md) | Live updates must not depend on startup order or join timing |
+| [0008](0008-typed-tools-approval-and-exactly-once-effects.md) | Typed tools, approval before writes, and exactly-once effects |
+| [0009](0009-knowledge-ingestion-and-measured-relevance.md) | Real embeddings, idempotent ingestion, and relevance that is measured |
 
 Template for new records:
 

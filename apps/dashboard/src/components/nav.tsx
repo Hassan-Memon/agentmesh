@@ -4,6 +4,7 @@ import { ThemeToggle } from './theme-toggle';
 const links = [
   { href: '/agents', label: 'Agents' },
   { href: '/runs', label: 'Runs' },
+  { href: '/knowledge', label: 'Knowledge' },
 ];
 
 export function Nav() {

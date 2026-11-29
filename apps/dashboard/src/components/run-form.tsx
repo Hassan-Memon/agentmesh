@@ -3,13 +3,15 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api } from '@/lib/api';
-import type { Agent } from '@/lib/types';
+import { MAX_RUN_INPUT_CHARS, type Agent } from '@/lib/types';
 
 const examples: Record<string, string> = {
   researcher: 'How does AgentMesh keep a human in the loop, and where is run state stored?',
   writer: 'Write a short explainer on why a gateway should talk to agent services over gRPC rather than REST.',
   reviewer:
     'Draft for review: AgentMesh runs each agent as a service and streams every step to the dashboard. Humans approve risky steps before anything is published.',
+  engineer:
+    'A simply supported steel beam spans 4000 mm with a uniform load of 12.5 N/mm. With E = 200000 MPa and I = 8.33e6 mm^4, the midspan deflection is 5 * 12.5 * 4000^4 / (384 * 200000 * 8.33e6) mm. Calculate it. Also, what happens to a run waiting for approval if the runtime restarts? Record a note with the result.',
 };
 
 export function RunForm({ agents }: { agents: Agent[] }) {
@@ -45,7 +47,7 @@ export function RunForm({ agents }: { agents: Agent[] }) {
         <label className="block text-sm font-medium" htmlFor="agent">
           Agent
         </label>
-        <div className="mt-2 grid gap-2 sm:grid-cols-3">
+        <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {agents.map((a) => (
             <button
               type="button"
@@ -67,10 +69,22 @@ export function RunForm({ agents }: { agents: Agent[] }) {
       </div>
 
       <div>
-        <label className="block text-sm font-medium" htmlFor="input">
-          Task
-        </label>
-        <textarea id="input" className="input mt-2 min-h-36" value={input} onChange={(e) => setInput(e.target.value)} required />
+        <div className="flex items-baseline justify-between">
+          <label className="block text-sm font-medium" htmlFor="input">
+            Task
+          </label>
+          <span className={`font-mono text-xs ${input.length > MAX_RUN_INPUT_CHARS ? 'text-danger' : 'text-muted'}`}>
+            {input.length.toLocaleString()} / {MAX_RUN_INPUT_CHARS.toLocaleString()} characters
+          </span>
+        </div>
+        <textarea
+          id="input"
+          className="input mt-2 min-h-36"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          maxLength={MAX_RUN_INPUT_CHARS}
+          required
+        />
       </div>
 
       <div>
@@ -93,7 +107,7 @@ export function RunForm({ agents }: { agents: Agent[] }) {
       {error ? <p className="text-sm text-danger">{error}</p> : null}
 
       <div className="flex items-center justify-end gap-2">
-        <button type="submit" className="btn btn-primary" disabled={busy || !input.trim()}>
+        <button type="submit" className="btn btn-primary" disabled={busy || !input.trim() || input.length > MAX_RUN_INPUT_CHARS}>
           {busy ? 'Starting...' : 'Start run'}
         </button>
       </div>

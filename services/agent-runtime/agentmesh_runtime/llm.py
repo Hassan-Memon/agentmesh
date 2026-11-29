@@ -8,14 +8,16 @@ OpenRouter. The only custom code is the stub model that makes tests and
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import urllib.request
+from collections.abc import Sequence
 from typing import Any
 
 from langchain_core.callbacks import CallbackManagerForLLMRun
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
 from .config import Settings
@@ -39,10 +41,18 @@ class StubChatModel(BaseChatModel):
     """
 
     model_name: str = "agentmesh-stub"
+    # Names of the tools attached with bind_tools(), and whether calling them is allowed.
+    bound_tools: list[str] = []
+    tool_choice_none: bool = False
 
     @property
     def _llm_type(self) -> str:
         return "agentmesh-stub"
+
+    def bind_tools(self, tools: Sequence[Any], *, tool_choice: Any = None, **kwargs: Any) -> StubChatModel:
+        """Same contract as a real chat model: returns a copy that may emit tool calls."""
+        names = [t["function"]["name"] if isinstance(t, dict) else getattr(t, "name", str(t)) for t in tools]
+        return self.model_copy(update={"bound_tools": names, "tool_choice_none": tool_choice == "none"})
 
     def _generate(
         self,
@@ -54,12 +64,19 @@ class StubChatModel(BaseChatModel):
         system = " ".join(str(m.content) for m in messages if isinstance(m, SystemMessage)).lower()
         humans = [str(m.content) for m in messages if isinstance(m, HumanMessage)]
         user = humans[-1] if humans else ""
-        text = self._answer_for(system, user)
+        results = [m for m in messages if isinstance(m, ToolMessage)]
+        tool_calls: list[dict[str, Any]] = []
+        if self.bound_tools or results:
+            tool_calls = [] if self.tool_choice_none else self._next_tool_calls(user, results)
+            text = "" if tool_calls else self._tool_answer(user, results)
+        else:
+            text = self._answer_for(system, user)
 
         prompt_tokens = sum(estimate_tokens(str(m.content)) for m in messages)
-        completion_tokens = estimate_tokens(text)
+        completion_tokens = estimate_tokens(text or json.dumps(tool_calls))
         message = AIMessage(
             content=text,
+            tool_calls=tool_calls,
             usage_metadata={
                 "input_tokens": prompt_tokens,
                 "output_tokens": completion_tokens,
@@ -68,6 +85,55 @@ class StubChatModel(BaseChatModel):
             response_metadata={"model_name": self.model_name},
         )
         return ChatResult(generations=[ChatGeneration(message=message)])
+
+    def _next_tool_calls(self, user: str, results: list[ToolMessage]) -> list[dict[str, Any]]:
+        """A fixed policy that mirrors what a real model does with these three tools:
+        round 1 look things up and calculate, round 2 record a note if asked, then answer."""
+        called = {m.name for m in results}
+        calls: list[dict[str, Any]] = []
+        if not results:
+            if "knowledge_search" in self.bound_tools:
+                calls.append({"name": "knowledge_search", "args": {"query": _question(user), "k": 3}})
+            expression = _find_expression(user)
+            if expression and "calculator" in self.bound_tools:
+                calls.append({"name": "calculator", "args": {"expression": expression}})
+        elif (
+            "record_note" in self.bound_tools
+            and "record_note" not in called
+            and re.search(r"\b(note|record|save|remember|log)\b", user.lower())
+        ):
+            body = self._tool_answer(user, results)
+            calls.append(
+                {"name": "record_note", "args": {"title": _first_sentence(user, 80), "body": body[:1500]}}
+            )
+        round_no = len({m.tool_call_id for m in results}) + 1
+        return [
+            {**c, "id": f"stub_{c['name']}_{round_no}_{i}", "type": "tool_call"} for i, c in enumerate(calls)
+        ]
+
+    @staticmethod
+    def _tool_answer(user: str, results: list[ToolMessage]) -> str:
+        """Compose the final answer from what the tools returned."""
+        lines = [f"Result for: {_first_sentence(user)}", ""]
+        for message in results:
+            try:
+                data = json.loads(str(message.content))
+            except json.JSONDecodeError:
+                data = {}
+            if not isinstance(data, dict):
+                continue
+            if not data.get("ok"):
+                lines.append(f"- {message.name} did not run: {data.get('error', 'unknown error')}")
+            elif message.name == "calculator":
+                lines.append(f"- Calculation: `{data.get('expression')}` = **{data.get('formatted')}**")
+            elif message.name == "knowledge_search":
+                titles = [f"[{r.get('title')}]" for r in data.get("results", [])]
+                found = ", ".join(titles) if titles else "nothing above the relevance floor"
+                lines.append(f"- Knowledge base: {found}")
+            elif message.name == "record_note":
+                state = "already recorded, not written again" if data.get("deduplicated") else "recorded"
+                lines.append(f"- Note {data.get('note_id')} {state}")
+        return "\n".join(lines)
 
     @staticmethod
     def _answer_for(system: str, user: str) -> str:
@@ -106,6 +172,78 @@ def _first_sentence(text: str, limit: int = 120) -> str:
         return "the request"
     cut = re.split(r"(?<=[.!?])\s", text, maxsplit=1)[0]
     return cut if len(cut) <= limit else cut[: limit - 3] + "..."
+
+
+def _question(text: str, limit: int = 200) -> str:
+    """The first sentence that asks something, else the first sentence."""
+    for sentence in re.split(r"(?<=[.!?])\s+", re.sub(r"\s+", " ", text).strip()):
+        if sentence.endswith("?"):
+            return sentence[:limit]
+    return _first_sentence(text, limit)
+
+
+_EXPRESSION_RE = re.compile(r"[-+]?[\d(][\d\s.()+\-*/^%eE]*[\d)]")
+
+
+def _find_expression(text: str) -> str:
+    """The longest arithmetic-looking span in the text, or "" if there is none."""
+    best = ""
+    for match in _EXPRESSION_RE.finditer(text):
+        candidate = match.group(0).strip()
+        has_operator = re.search(r"\d\s*[-+*/^%]\s*[\d(]", candidate) is not None
+        if has_operator and candidate.count("(") == candidate.count(")") and len(candidate) > len(best):
+            best = candidate
+    return best
+
+
+# Key in AIMessage.additional_kwargs: {tool_call_id: extra_content} as the provider sent it.
+TOOL_CALL_EXTRAS_KEY = "tool_call_extra_content"
+
+
+def _make_signature_preserving_chat_model() -> type:
+    """ChatOpenAI that round-trips the provider-specific `extra_content` of each tool call.
+
+    Gemini's thinking models (gemini-3.x through the OpenAI-compatible endpoint) attach
+    `extra_content.google.thought_signature` to every tool call and answer the next request
+    with a bare HTTP 400 unless that exact value is sent back with the call. langchain-openai
+    1.7 drops the field in both directions: the response parser does not keep it and the
+    request builder rebuilds tool calls from id, name and arguments only.
+
+    This subclass stores the field on the AIMessage when the response arrives and puts it
+    back on the matching tool call when the request is built. Because the AIMessage is part of
+    the graph state, the signature is in the LangGraph checkpoint too, so a run that resumes
+    after a restart still sends it.
+    """
+    from langchain_openai import ChatOpenAI
+
+    class SignaturePreservingChatOpenAI(ChatOpenAI):
+        def _create_chat_result(self, response: Any, generation_info: dict | None = None) -> ChatResult:
+            result = super()._create_chat_result(response, generation_info)
+            raw = response if isinstance(response, dict) else response.model_dump()
+            for choice, generation in zip(raw.get("choices") or [], result.generations, strict=False):
+                extras = {
+                    call["id"]: call["extra_content"]
+                    for call in (choice.get("message") or {}).get("tool_calls") or []
+                    if call.get("id") and call.get("extra_content")
+                }
+                if extras:
+                    generation.message.additional_kwargs[TOOL_CALL_EXTRAS_KEY] = extras
+            return result
+
+        def _get_request_payload(self, input_: Any, *, stop: list[str] | None = None, **kwargs: Any) -> dict:
+            payload = super()._get_request_payload(input_, stop=stop, **kwargs)
+            extras: dict[str, Any] = {}
+            for message in self._convert_input(input_).to_messages():
+                if isinstance(message, AIMessage):
+                    extras.update(message.additional_kwargs.get(TOOL_CALL_EXTRAS_KEY) or {})
+            if extras:
+                for message in payload.get("messages") or []:
+                    for call in message.get("tool_calls") or []:
+                        if call.get("id") in extras:
+                            call["extra_content"] = extras[call["id"]]
+            return payload
+
+    return SignaturePreservingChatOpenAI
 
 
 def _ollama_reachable(base_url: str, timeout: float = 0.8) -> bool:
@@ -149,10 +287,15 @@ def build_chat_model(settings: Settings, provider: str | None = None) -> BaseCha
             base_url=settings.openinfer_base_url,
             api_key=settings.openinfer_api_key or "not-needed",
             temperature=0.2,
+            max_retries=settings.llm_max_retries,
         )
     if provider == "ollama":
         return ChatOpenAI(
-            model=settings.llm_model, base_url=settings.ollama_base_url, api_key="ollama", temperature=0.2
+            model=settings.llm_model,
+            base_url=settings.ollama_base_url,
+            api_key="ollama",
+            temperature=0.2,
+            max_retries=settings.llm_max_retries,
         )
     if provider in PROVIDER_BASE_URLS:
         key = {
@@ -162,8 +305,14 @@ def build_chat_model(settings: Settings, provider: str | None = None) -> BaseCha
         }[provider]
         if not key:
             raise ValueError(f"LLM_PROVIDER={provider} requires {provider.upper()}_API_KEY")
-        return ChatOpenAI(
-            model=settings.llm_model, base_url=PROVIDER_BASE_URLS[provider], api_key=key, temperature=0.2
+        # Gemini needs its tool-call thought signatures sent back; the others ignore the field.
+        model_class = _make_signature_preserving_chat_model() if provider == "gemini" else ChatOpenAI
+        return model_class(
+            model=settings.llm_model,
+            base_url=PROVIDER_BASE_URLS[provider],
+            api_key=key,
+            temperature=0.2,
+            max_retries=settings.llm_max_retries,
         )
     raise ValueError(f"unknown LLM provider {provider!r}")
 

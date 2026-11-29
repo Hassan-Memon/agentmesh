@@ -13,6 +13,8 @@ const tone: Record<RunEventType, string> = {
   LOG: 'bg-muted',
   CANCELLED: 'bg-muted',
   BUDGET_EXCEEDED: 'bg-danger',
+  TOOL_CALL: 'bg-info',
+  TOOL_RESULT: 'bg-ok',
 };
 
 function describe(ev: RunEvent): string {
@@ -27,7 +29,15 @@ function describe(ev: RunEvent): string {
     case 'TOKEN_USAGE':
       return `Tokens: ${ev.usage?.prompt_tokens ?? 0} in, ${ev.usage?.completion_tokens ?? 0} out`;
     case 'INTERRUPT':
-      return 'Paused for human approval';
+      return p.kind === 'tool_approval' ? 'Paused: a tool that writes data needs approval' : 'Paused for human approval';
+    case 'TOOL_CALL':
+      return `Tool ${String(p.tool)} called${p.side_effect ? ' (writes data' + (p.approved ? ', approved' : p.approved === false ? ', rejected' : '') + ')' : ''}`;
+    case 'TOOL_RESULT': {
+      const ms = typeof p.duration_ms === 'number' ? ` in ${p.duration_ms} ms` : '';
+      if (!p.ok) return `Tool ${String(p.tool)} did not run: ${String(p.error ?? 'error')}`;
+      if (p.deduplicated) return `Tool ${String(p.tool)}: effect already applied, not repeated`;
+      return `Tool ${String(p.tool)} returned${ms}${typeof p.attempts === 'number' && p.attempts > 1 ? ` after ${p.attempts} attempts` : ''}`;
+    }
     case 'RESUMED':
       return `Resumed (${p.approved ? 'approved' : 'rejected'})`;
     case 'DONE':
@@ -58,7 +68,17 @@ export function Timeline({ events, live }: { events: RunEvent[]; live?: boolean 
               #{ev.seq} {clock(ev.timestamp)}
             </span>
           </div>
-          {ev.type === 'NODE_FINISHED' && ev.payload.summary && typeof ev.payload.summary === 'object' ? (
+          {ev.type === 'TOOL_CALL' && ev.payload.args && typeof ev.payload.args === 'object' ? (
+            <pre className="mt-1 max-h-40 overflow-auto rounded-md bg-surface-2 p-2 font-mono text-xs text-muted">
+              {JSON.stringify(ev.payload.args, null, 2)}
+            </pre>
+          ) : null}
+          {ev.type === 'TOOL_RESULT' && ev.payload.ok && typeof ev.payload.preview === 'string' ? (
+            <pre className="mt-1 max-h-28 overflow-auto whitespace-pre-wrap break-all rounded-md bg-surface-2 p-2 font-mono text-xs text-muted">
+              {ev.payload.preview}
+            </pre>
+          ) : null}
+          {ev.type === 'NODE_FINISHED' && ev.payload.summary && typeof ev.payload.summary === 'object' && Object.keys(ev.payload.summary).length > 0 ? (
             <pre className="mt-1 max-h-40 overflow-auto rounded-md bg-surface-2 p-2 font-mono text-xs text-muted">
               {JSON.stringify(ev.payload.summary, null, 2)}
             </pre>

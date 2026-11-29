@@ -11,6 +11,7 @@ import asyncio
 import json
 import logging
 import signal
+import time
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -19,6 +20,7 @@ import grpc
 from .agents.registry import list_agents
 from .bootstrap import Runtime, build_runtime
 from .config import Settings, get_settings
+from .memory.knowledge import KNOWLEDGE_NAMESPACE, LimitExceeded
 from .proto_gen import agent_pb2, agent_pb2_grpc
 from .runs.engine import RunEngine
 
@@ -89,6 +91,8 @@ class AgentService(agent_pb2_grpc.AgentServiceServicer):
                 yield event_to_proto(event)
         except KeyError as exc:
             await context.abort(grpc.StatusCode.NOT_FOUND, str(exc))
+        except ValueError as exc:  # input over RUN_MAX_INPUT_CHARS
+            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, str(exc))
 
     async def ResumeRun(
         self, request: agent_pb2.ResumeRunRequest, context: grpc.aio.ServicerContext
@@ -127,6 +131,85 @@ class AgentService(agent_pb2_grpc.AgentServiceServicer):
         except KeyError as exc:
             await context.abort(grpc.StatusCode.NOT_FOUND, str(exc))
         return self._run_response(record)
+
+    # ------------------------------------------------------------ tools and knowledge
+
+    async def ListTools(
+        self, request: agent_pb2.ListToolsRequest, context: grpc.aio.ServicerContext
+    ) -> agent_pb2.ListToolsResponse:
+        return agent_pb2.ListToolsResponse(
+            tools=[
+                agent_pb2.ToolInfo(
+                    name=spec.name,
+                    description=spec.description,
+                    side_effect=spec.side_effect,
+                    requires_approval=spec.requires_approval,
+                    parameters_json=json.dumps(spec.as_dict()["parameters"]),
+                )
+                for spec in self.engine.deps.tools.list()
+            ]
+        )
+
+    async def IngestDocument(
+        self, request: agent_pb2.IngestDocumentRequest, context: grpc.aio.ServicerContext
+    ) -> agent_pb2.IngestDocumentResponse:
+        try:
+            result = await self.engine.deps.knowledge.ingest(
+                request.title, request.text, request.source, request.namespace or KNOWLEDGE_NAMESPACE
+            )
+        except LimitExceeded as exc:
+            await context.abort(grpc.StatusCode.RESOURCE_EXHAUSTED, str(exc))
+        except ValueError as exc:
+            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, str(exc))
+        return agent_pb2.IngestDocumentResponse(**result.as_dict())
+
+    async def SearchKnowledge(
+        self, request: agent_pb2.SearchKnowledgeRequest, context: grpc.aio.ServicerContext
+    ) -> agent_pb2.SearchKnowledgeResponse:
+        knowledge = self.engine.deps.knowledge
+        floor = float(request.min_score) if request.has_min_score else knowledge.min_score
+        started = time.perf_counter()
+        try:
+            hits = await knowledge.search(
+                request.query, request.k or 4, floor, request.namespace or KNOWLEDGE_NAMESPACE
+            )
+        except LimitExceeded as exc:
+            await context.abort(grpc.StatusCode.RESOURCE_EXHAUSTED, str(exc))
+        except ValueError as exc:
+            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, str(exc))
+        return agent_pb2.SearchKnowledgeResponse(
+            hits=[
+                agent_pb2.KnowledgeHit(
+                    id=h.id,
+                    content=h.content,
+                    score=h.score,
+                    title=str(h.metadata.get("title", "")),
+                    source=str(h.metadata.get("source", "")),
+                    heading=str(h.metadata.get("heading", "")),
+                    chunk_index=int(h.metadata.get("chunk_index", 0) or 0),
+                    metadata_json=json.dumps(h.metadata, default=str),
+                )
+                for h in hits
+            ],
+            min_score=floor,
+            embedding_model=knowledge.memory.backend.model_id,
+            duration_ms=round((time.perf_counter() - started) * 1000, 1),
+        )
+
+    async def GetKnowledgeStats(
+        self, request: agent_pb2.GetKnowledgeStatsRequest, context: grpc.aio.ServicerContext
+    ) -> agent_pb2.GetKnowledgeStatsResponse:
+        settings = self.engine.deps.settings
+        stats = await self.engine.deps.knowledge.stats(request.namespace or KNOWLEDGE_NAMESPACE)
+        limits = {
+            **stats.pop("limits"),
+            "run_max_input_chars": settings.run_max_input_chars,
+            "agent_max_tool_steps": settings.agent_max_tool_steps,
+            "agent_max_tool_calls_per_step": settings.agent_max_tool_calls_per_step,
+            "tool_output_max_chars": settings.tool_output_max_chars,
+            "tool_timeout_seconds": settings.tool_timeout_seconds,
+        }
+        return agent_pb2.GetKnowledgeStatsResponse(**stats, limits_json=json.dumps(limits))
 
     @staticmethod
     def _run_response(record) -> agent_pb2.GetRunResponse:  # noqa: ANN001

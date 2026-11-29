@@ -26,7 +26,8 @@ consumes it to fan out to WebSocket clients, and anything else (an audit log, a 
 service) can bind its own queue without the runtime knowing.
 
 **Postgres with pgvector**. Three uses in one database: the gateway's `Run` and `RunEvent`
-tables, LangGraph's checkpoint tables, and the `agent_memories` vector table.
+tables, LangGraph's checkpoint tables, the `kb_*` vector table for the embedding model in use, and
+`agent_notes`, the target of the only tool that writes.
 
 **Optional boxes.** MongoDB for the event log (when `MONGO_URL` is set), Redpanda as a
 Kafka-compatible bus, Ollama for a local model, Redis reserved for later.

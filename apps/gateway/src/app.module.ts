@@ -8,6 +8,7 @@ import { AppConfigModule } from './config/app-config.module';
 import { EventLogModule } from './events/event-log.module';
 import { GrpcModule } from './grpc/grpc.module';
 import { HealthController } from './health/health.controller';
+import { KnowledgeModule } from './knowledge/knowledge.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RunsModule } from './runs/runs.module';
 import { WsModule } from './ws/ws.module';
@@ -22,6 +23,7 @@ import { WsModule } from './ws/ws.module';
     BusModule,
     AgentsModule,
     RunsModule,
+    KnowledgeModule,
   ],
   controllers: [HealthController],
 })

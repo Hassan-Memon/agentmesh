@@ -5,7 +5,7 @@
 import { demoApi } from './demo/engine';
 import { DEMO_MODE } from './demo/flag';
 import { ApiError } from './errors';
-import type { Agent, Run, RunEvent } from './types';
+import type { Agent, IngestResult, KnowledgeStats, Run, RunEvent, SearchResult, Tool } from './types';
 
 export { ApiError } from './errors';
 export { DEMO_MODE } from './demo/flag';
@@ -61,6 +61,12 @@ const gatewayApi = {
     request<Run>(`/runs/${id}/approve`, { method: 'POST', body: JSON.stringify(body) }),
   cancel: (id: string, body: { reason?: string } = {}) =>
     request<Run>(`/runs/${id}/cancel`, { method: 'POST', body: JSON.stringify(body) }),
+  tools: () => request<Tool[]>('/tools'),
+  knowledgeStats: () => request<KnowledgeStats>('/knowledge/stats'),
+  searchKnowledge: (body: { query: string; k?: number; minScore?: number }) =>
+    request<SearchResult>('/knowledge/search', { method: 'POST', body: JSON.stringify(body) }),
+  ingestDocument: (body: { title: string; text: string; source?: string }) =>
+    request<IngestResult>('/knowledge/documents', { method: 'POST', body: JSON.stringify(body) }),
 };
 
 export const api: typeof gatewayApi = DEMO_MODE ? demoApi : gatewayApi;

@@ -35,6 +35,21 @@ service AgentService {
   // Stops a RUNNING run at the next opportunity (the in-flight model call is
   // cancelled) or marks a WAITING_APPROVAL run as CANCELLED. Idempotent.
   rpc CancelRun(CancelRunRequest) returns (GetRunResponse);
+
+  // Returns every tool the runtime's agents may call, with its argument schema and
+  // whether it has side effects and needs human approval.
+  rpc ListTools(ListToolsRequest) returns (ListToolsResponse);
+
+  // Chunks, embeds and stores one document. Idempotent per (namespace, source): the
+  // same content is a no-op, changed content replaces every chunk of that source.
+  // RESOURCE_EXHAUSTED when a size limit is exceeded; nothing is embedded in that case.
+  rpc IngestDocument(IngestDocumentRequest) returns (IngestDocumentResponse);
+
+  // Semantic search over the knowledge base. Hits below the relevance floor are dropped.
+  rpc SearchKnowledge(SearchKnowledgeRequest) returns (SearchKnowledgeResponse);
+
+  // Size of the knowledge base, the embedding model behind it, and the fixed limits.
+  rpc GetKnowledgeStats(GetKnowledgeStatsRequest) returns (GetKnowledgeStatsResponse);
 }
 
 // ---------------------------------------------------------------------------
@@ -58,6 +73,101 @@ message AgentInfo {
   repeated string capabilities = 4;
   // True when the graph contains an interrupt() that waits for human approval.
   bool requires_approval = 5;
+}
+
+// ---------------------------------------------------------------------------
+// Tools
+// ---------------------------------------------------------------------------
+
+message ListToolsRequest {}
+
+message ListToolsResponse {
+  repeated ToolInfo tools = 1;
+}
+
+message ToolInfo {
+  string name = 1;
+  string description = 2;
+  // True when the tool changes something outside the run (a write, a message, a job).
+  bool side_effect = 3;
+  // True when a human must approve each call before it executes.
+  bool requires_approval = 4;
+  // JSON Schema of the tool's arguments.
+  string parameters_json = 5;
+}
+
+// ---------------------------------------------------------------------------
+// Knowledge
+// ---------------------------------------------------------------------------
+
+message IngestDocumentRequest {
+  string title = 1;
+  // Stable identifier of the document (a path or URL). Re-ingesting the same source
+  // replaces it. Empty = derived from the title.
+  string source = 2;
+  // Plain text or Markdown.
+  string text = 3;
+  // Empty = the default "knowledge" namespace.
+  string namespace = 4;
+}
+
+message IngestDocumentResponse {
+  string source = 1;
+  string title = 2;
+  // "inserted" | "replaced" | "unchanged"
+  string outcome = 3;
+  int32 chunks = 4;
+  int32 chars = 5;
+  string doc_hash = 6;
+}
+
+message SearchKnowledgeRequest {
+  string query = 1;
+  // Number of hits wanted; 0 = default (4). Capped by the runtime.
+  int32 k = 2;
+  // Relevance floor in [0, 1]. Only used when has_min_score is true; otherwise the
+  // runtime applies the floor measured for its embedding model.
+  double min_score = 3;
+  bool has_min_score = 4;
+  string namespace = 5;
+}
+
+message KnowledgeHit {
+  string id = 1;
+  string content = 2;
+  // Cosine similarity; higher is better. Not comparable across embedding models.
+  double score = 3;
+  string title = 4;
+  string source = 5;
+  string heading = 6;
+  int32 chunk_index = 7;
+  string metadata_json = 8;
+}
+
+message SearchKnowledgeResponse {
+  repeated KnowledgeHit hits = 1;
+  // The floor that was applied to this search.
+  double min_score = 2;
+  string embedding_model = 3;
+  // Wall-clock time of embedding the query plus the vector search.
+  double duration_ms = 4;
+}
+
+message GetKnowledgeStatsRequest {
+  string namespace = 1;
+}
+
+message GetKnowledgeStatsResponse {
+  string namespace = 1;
+  int32 documents = 2;
+  int32 chunks = 3;
+  string embedding_model = 4;
+  int32 embedding_dim = 5;
+  double min_score = 6;
+  // "PgVectorMemory" or "InMemorySemanticMemory".
+  string store = 7;
+  // Fixed limits as JSON, e.g. {"max_document_chars": 50000, ...}, plus run limits.
+  string limits_json = 8;
 }
 
 // ---------------------------------------------------------------------------
@@ -149,6 +259,10 @@ enum RunEventType {
   CANCELLED = 10;
   // Cumulative token usage passed max_total_tokens. Terminal; status becomes FAILED.
   BUDGET_EXCEEDED = 11;
+  // An agent is about to execute a tool. Payload: tool, call_id, args, side_effect, approved.
+  TOOL_CALL = 12;
+  // The tool finished. Payload: tool, call_id, ok, duration_ms, attempts, deduplicated, error, preview.
+  TOOL_RESULT = 13;
 }
 
 // Token usage reported by the model provider, aggregated per node or per run.

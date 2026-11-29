@@ -9,7 +9,21 @@
 // Runs live in sessionStorage so a refresh keeps them, including runs that are mid-flight: each
 // future event is stored with the wall-clock time it is due and rescheduled on load.
 import { ApiError } from '../errors';
-import { TERMINAL_STATUSES, type Agent, type Run, type RunEvent, type RunEventType, type RunStatus, type TokenUsage } from '../types';
+import {
+  MAX_RUN_INPUT_CHARS,
+  TERMINAL_STATUSES,
+  type Agent,
+  type IngestResult,
+  type KnowledgeStats,
+  type Run,
+  type RunEvent,
+  type RunEventType,
+  type RunStatus,
+  type SearchResult,
+  type TokenUsage,
+  type Tool,
+} from '../types';
+import { demoIngest, demoKnowledgeStats, demoSearch, DEMO_TOOLS } from './knowledge';
 import { DEMO_AGENTS, researcherNodes, reviewerReview, SEED_INPUTS, summarizeUpdate, writerNodes, type NodeResult } from './data';
 
 const STORAGE_KEY = 'agentmesh-demo-v1';
@@ -76,8 +90,8 @@ export const demoApi = {
     }
     const errors: string[] = [];
     if (typeof body.agent !== 'string' || !AGENT_NAME.test(body.agent)) errors.push('agent must be a registry name such as "researcher"');
-    if (typeof body.input !== 'string' || body.input.length < 1 || body.input.length > 20_000) {
-      errors.push('input must be longer than or equal to 1 and shorter than or equal to 20000 characters');
+    if (typeof body.input !== 'string' || body.input.length < 1 || body.input.length > MAX_RUN_INPUT_CHARS) {
+      errors.push(`input must be longer than or equal to 1 and shorter than or equal to ${MAX_RUN_INPUT_CHARS} characters`);
     }
     if (errors.length) throw new ApiError(errors.join(', '), 400);
 
@@ -127,6 +141,26 @@ export const demoApi = {
     save();
     schedule();
     return clone(run);
+  },
+
+  tools: async (): Promise<Tool[]> => {
+    await latency();
+    return clone(DEMO_TOOLS);
+  },
+
+  knowledgeStats: async (): Promise<KnowledgeStats> => {
+    await latency();
+    return demoKnowledgeStats();
+  },
+
+  searchKnowledge: async (body: { query: string; k?: number; minScore?: number }): Promise<SearchResult> => {
+    await latency();
+    return demoSearch(body);
+  },
+
+  ingestDocument: async (body: { title: string; text: string; source?: string }): Promise<IngestResult> => {
+    await latency();
+    return demoIngest(body);
   },
 };
 
