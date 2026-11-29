@@ -18,6 +18,9 @@ All notable changes to AgentMesh are recorded here. The format follows
 - **Token budgets.** `max_total_tokens` on `StartRun` (`maxTotalTokens` on `POST /runs`, default
   `RUN_MAX_TOTAL_TOKENS`). When cumulative usage passes the cap the graph is closed and the run
   ends with a `BUDGET_EXCEEDED` event and status `FAILED`. The run form has a budget field.
+- **Markdown output.** Answers, drafts, outlines and review notes render as Markdown (bold,
+  lists, code, tables) with `react-markdown` and `remark-gfm`, instead of showing raw `**`.
+  Raw HTML in model output is not rendered, so it cannot inject markup.
 - **Idempotent starts.** `POST /runs` honours an `Idempotency-Key` header backed by a unique
   column; retries return the first run. The dashboard sends a fresh key per submit.
 - 14 runtime tests (`tests/test_durability.py`), 2 gRPC tests, 3 bus tests and 12 gateway tests

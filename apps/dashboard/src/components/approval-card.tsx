@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { api } from '@/lib/api';
+import { Markdown } from './markdown';
 
 interface Props {
   runId: string;
@@ -53,7 +54,9 @@ export function ApprovalCard({ runId, interrupt, onDecided }: Props) {
           {notes.length > 0 ? (
             <ul className="mt-2 list-disc space-y-0.5 pl-5 text-muted">
               {notes.map((n, i) => (
-                <li key={i}>{String(n)}</li>
+                <li key={i}>
+                  <Markdown text={String(n)} />
+                </li>
               ))}
             </ul>
           ) : null}

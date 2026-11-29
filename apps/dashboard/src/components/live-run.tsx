@@ -16,6 +16,7 @@ import { getRunsSocket } from '@/lib/socket';
 import { TERMINAL_STATUSES, type Run, type RunEvent } from '@/lib/types';
 import { ApprovalCard } from './approval-card';
 import { CancelButton } from './cancel-button';
+import { Markdown } from './markdown';
 import { Timeline } from './timeline';
 
 const STATUS_EVENTS = new Set(['RUN_STARTED', 'INTERRUPT', 'RESUMED', 'DONE', 'FAILED', 'CANCELLED', 'BUDGET_EXCEEDED']);
@@ -220,7 +221,7 @@ function Output({ output }: { output: Record<string, unknown> }) {
       {prose.map((k) => (
         <div key={k}>
           <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{k}</p>
-          <p className="whitespace-pre-wrap">{String(output[k])}</p>
+          <Markdown text={String(output[k])} />
         </div>
       ))}
       {Object.keys(rest).length > 0 ? (
