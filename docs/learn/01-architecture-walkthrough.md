@@ -58,7 +58,9 @@ Kafka-compatible bus, Ollama for a local model, Redis reserved for later.
    "updates"])` with `thread_id = run_id`. Each node is wrapped by `@traced` (`agents/tracing.py`),
    which writes `node_started`, `node_finished` and `token_usage` into the custom stream. The
    engine turns these into RunEvents, assigns a per-run `seq`, stores them in `RunStore`, and
-   publishes each to the bus.
+   publishes each to the bus. `RunStore` is only a cache of what this process has seen: the
+   agent name, metadata and token cap are also written into graph state, so the checkpoint
+   alone is enough to rebuild the run (step 11).
 
 7. **Inside a node**, say `researcher.synthesize`, the code calls `ask()` in
    `agents/common.py`. That trims the messages to the token budget (`context.py`) and
@@ -74,14 +76,34 @@ Kafka-compatible bus, Ollama for a local model, Redis reserved for later.
    emits it to the WebSocket room `run:<id>`. If RabbitMQ is configured, the
    `RabbitMqConsumerService` does the emitting instead, so any gateway replica relays any run.
 
-10. **In the browser**, `components/live-run.tsx` joined the room on mount and merges each
-    `run.event` by `seq`. On `INTERRUPT` it refetches the run and shows `ApprovalCard`.
+10. **In the browser**, `components/live-run.tsx` joins the room on mount and merges each
+    `run.event` by `seq`, applying status, output and errors straight from the event. A run
+    can finish before the page has joined (a real model answers a researcher in about a
+    second), so after the gateway acknowledges the join the page refetches the run and its
+    event log once, and polls every 4 s until the run is finished (ADR-0007). On `INTERRUPT`
+    it shows `ApprovalCard`.
+
+    Server-rendered pages fetch from inside the dashboard container, where `localhost` is the
+    dashboard itself, so they use `GATEWAY_INTERNAL_URL` (`http://gateway:4000` in Compose);
+    the browser uses `NEXT_PUBLIC_GATEWAY_URL`.
 
 11. **You click Approve.** `POST /runs/:id/approve` -> `RunsService.approve` checks the status
     is `WAITING_APPROVAL`, then calls `ResumeRun`. The engine runs the same graph with
     `Command(resume={...})`; LangGraph loads the checkpoint, `interrupt()` returns your
     decision, and `finalize` produces the output. A `DONE` event closes the loop and the run
     row gets `status = COMPLETED` and the output JSON.
+
+    If the runtime restarted while the run waited, its `RunStore` is empty. `RunEngine.lookup()`
+    misses, `recover()` reads `graph.aget_state(thread_id)`, sees the pending interrupt and
+    rebuilds the record as `WAITING_APPROVAL`. The gateway passes `last_seq` (the highest seq
+    in its event log) so the resumed events continue at the next number (ADR-0006).
+
+12. **Stopping a run.** `POST /runs/:id/cancel` -> `RunsService.cancel` -> `CancelRun`. A running
+    run has its asyncio task cancelled and its LangGraph stream closed, so the in-flight model
+    call stops; the stream ends with one `CANCELLED` event. A waiting run is finalised directly.
+    A run started with `maxTotalTokens` ends with `BUDGET_EXCEEDED` as soon as a usage report
+    passes the cap, before the next node runs. `POST /runs` with an `Idempotency-Key` header
+    returns the first run on a retry.
 
 Every arrow is either a typed contract (protobuf, Prisma, DTOs) or deliberately loose JSON
 (event payloads, agent outputs) so agents evolve without redeploying the gateway.

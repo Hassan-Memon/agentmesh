@@ -20,7 +20,11 @@ All notable changes to AgentMesh are recorded here. The format follows
   ends with a `BUDGET_EXCEEDED` event and status `FAILED`. The run form has a budget field.
 - **Idempotent starts.** `POST /runs` honours an `Idempotency-Key` header backed by a unique
   column; retries return the first run. The dashboard sends a fresh key per submit.
-- 14 runtime tests (`tests/test_durability.py`), 2 gRPC tests and 12 gateway tests for the above.
+- 14 runtime tests (`tests/test_durability.py`), 2 gRPC tests, 3 bus tests and 12 gateway tests
+  for the above.
+- Docs: ADR-0006 and ADR-0007; the learn track (walkthrough, trade-offs, concepts on
+  checkpoints, brokers, WebSockets and Next.js, new exercises 4b, 5b, 11, 11b), the talk track,
+  deploy guide and package READMEs updated.
 
 - `infra/smoke.sh`: end-to-end check of restart recovery, cancel, budget and idempotency against
   the running Compose stack. Verified with the stub model, Groq `openai/gpt-oss-20b` and Gemini

@@ -56,9 +56,18 @@ latency matters. For a dashboard of JSON events, WebRTC is the wrong tool.
   (`pingInterval`) and reconnect handle it transparently; the UI shows "reconnecting".
 - Always dedupe on the client. Reconnects and at-least-once delivery mean the same event can
   arrive twice. `live-run.tsx` keys on `seq`.
+- **Join, then catch up.** A room only delivers what is emitted after you join. A run that
+  finishes in one second can be done before the page has connected, so its `DONE` is never
+  delivered. `live-run.tsx` emits `join` with an acknowledgement callback; when the gateway
+  acks, the client fetches the persisted event log once and merges by `seq`. Anything later
+  arrives live. A slow poll until the run is finished covers a dropped socket.
+- **Events can beat the database.** Over the bus the browser can see `DONE` before the
+  gateway has saved the output, so a refetch can still say `RUNNING`. Apply status and
+  output from the event itself, and never let a refetch move a finished run backwards.
 
 ## Try it
 
 In the browser dev tools Network tab, filter by WS, open a run page and watch the frames:
-a `join` message out, `run.event` frames in. Then kill the gateway container and watch
+a `join` message out (`42/runs,0["join","<id>"]`), its ack in (`43/runs,0[{"ok":true}]`),
+then `run.event` frames in. Then kill the gateway container and watch
 Socket.IO retry with increasing delays.

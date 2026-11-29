@@ -53,6 +53,39 @@ LangGraph loads the checkpoint, re-executes `human_approval` from the top, and t
 `interrupt()` returns the resume value. The node returns `{"approval": ...}`, the graph
 proceeds to `finalize`, and the engine emits `DONE`.
 
+## Recovering a run after a restart
+
+The engine keeps a per-process `RunStore` (status, usage, seq) for speed, but it is a cache.
+`RunEngine.lookup(run_id)` checks it and, on a miss, calls `recover()`, which reads the
+checkpoint:
+
+```python
+snapshot = await graph.aget_state({"configurable": {"thread_id": run_id}})
+interrupts = [i for t in snapshot.tasks for i in t.interrupts]   # pending interrupt?
+snapshot.next                                                    # nodes still to run?
+snapshot.values["agent"], snapshot.values["output"]              # who owns it, did it finish?
+```
+
+Pending interrupt means `WAITING_APPROVAL`; `next` without an interrupt means the process died
+mid-node (reported as `FAILED`); an `output` means it finished. The agent name is stored in
+state precisely so this works. Test: `tests/test_durability.py::test_resume_after_runtime_restart`
+resumes on a second engine that shares nothing but the checkpointer.
+
+## Stopping a run
+
+`stream = graph.astream(...)` is an async generator. Two ways out, both in `RunEngine._stream`:
+
+- **Cancel.** `cancel_run()` cancels the asyncio task that is iterating the stream. The loop is
+  wrapped in `contextlib.aclosing`, so leaving it closes the LangGraph generator, which cancels
+  the node that is running, including an in-flight model call. The engine catches
+  `CancelledError`, emits `CANCELLED`, and calls `task.uncancel()` so the task can finish its
+  cleanup normally.
+- **Budget.** After each `TOKEN_USAGE` event the engine compares cumulative usage with
+  `max_total_tokens` and raises `BudgetExceeded`; `aclosing` again stops the graph before the
+  next node starts.
+
+The checkpoint is kept in both cases, for inspection. ADR-0006 has the reasoning.
+
 ## The one rule
 
 **Code before `interrupt()` in the same node runs twice.** Keep that code pure (reading
@@ -89,3 +122,5 @@ annotated with a reducer merge differently: `messages` uses `add_messages` (appe
 
 `uv run pytest tests/test_agents.py -k reviewer -v` runs the interrupt and both resume
 paths (approve, reject) against the in-memory checkpointer in under a second.
+`uv run pytest tests/test_durability.py -v` runs restart recovery, cancellation during a
+blocking model call, and budgets.

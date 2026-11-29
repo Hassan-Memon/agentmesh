@@ -69,7 +69,7 @@ flowchart LR
 
   D -- HTTP --> R
   D <-- WebSocket --> W
-  R -- gRPC StartRun / ResumeRun / GetRun --> G
+  R -- gRPC StartRun / ResumeRun / GetRun / CancelRun --> G
   G --> E
   E --> A1 & A2 & A3
   A1 --> V
@@ -122,9 +122,9 @@ sequenceDiagram
 apps/gateway            Nest.js 11 REST + Socket.IO gateway, gRPC client, Prisma, RabbitMQ consumer
 apps/dashboard          Next.js 15 App Router dashboard (agents, runs, live timeline, HITL)
 services/agent-runtime  Python gRPC server hosting LangGraph agents, memory, run engine
-packages/bus            Python event-bus abstraction (in-memory, RabbitMQ, Kafka)
+packages/bus            Python event-bus abstraction (in-memory, RabbitMQ, Kafka, reconnecting wrapper)
 proto/agentmesh/v1      agent.proto: the contract between gateway and runtime
-infra/                  docker-compose.yml and Postgres init
+infra/                  docker-compose.yml, Postgres init, smoke.sh (end-to-end check)
 docs/                   ADRs, positioning, deploy guide, docs/learn teaching track
 ```
 
@@ -147,8 +147,11 @@ Then open:
 
 Start a run from the dashboard ("New run"), pick `reviewer`, watch the timeline fill, and
 approve it when the card appears. With `DEMO_MODE=1` the LLM is a deterministic stub, so the
-whole thing runs offline. To use a real model set `DEMO_MODE=0` and pick a provider in `.env`
-(for example `LLM_PROVIDER=groq` with `GROQ_API_KEY`, or `--profile local-llm` for Ollama).
+whole thing runs offline. To use a real model set `DEMO_MODE=0`, `LLM_PROVIDER` and
+`LLM_MODEL` in the repo-root `.env`, which the runtime container loads (for example `groq` with
+`openai/gpt-oss-20b` and `GROQ_API_KEY`, `gemini` with `gemini-3.5-flash` and `GEMINI_API_KEY`,
+or `--profile local-llm` for Ollama), then `docker compose -f infra/docker-compose.yml up -d
+agent-runtime`. Switching models is that one change.
 
 ### Run the pieces individually
 
@@ -224,7 +227,7 @@ Architecture decisions are in [`docs/adr/`](docs/adr/). Who this is for and why 
 
 MVP, version 0.1.0. See [CHANGELOG.md](CHANGELOG.md) for the full history.
 
-Verified: 39 agent-runtime tests, 9 event-bus tests and 23 gateway tests pass offline, including
+Verified: 39 agent-runtime tests, 12 event-bus tests and 23 gateway tests pass offline, including
 resume after a runtime restart, cancellation during a model call, token budgets and idempotent starts.
 The gateway and dashboard build and lint cleanly, and all three Docker images build.
 
@@ -234,7 +237,10 @@ with Groq `openai/gpt-oss-20b`: a reviewer run paused for approval, the `agent-r
 was restarted, the run was approved and completed with event seq 1..12 contiguous; a waiting run was
 cancelled and then refused approval (409); a writer with a 1-token cap ended with `BUDGET_EXCEEDED`;
 two `POST /runs` with the same `Idempotency-Key` returned one run. The researcher answered with
-pgvector sources on the real model.
+pgvector sources on the real model. In a headless browser against the same stack, researcher and
+reviewer runs reach their final status with output shown, approval is reflected in under a
+second, the budget field and the Cancel button work, and the runtime recovers on its own when it
+starts before RabbitMQ. The Cloudflare demo build passes the same browser checks.
 
 ```bash
 docker compose -f infra/docker-compose.yml up --build -d
