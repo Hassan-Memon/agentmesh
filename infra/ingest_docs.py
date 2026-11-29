@@ -7,12 +7,17 @@
 Standard library only. It is safe to run as often as you like: the API is idempotent per
 source, so unchanged files report "unchanged" and cost no embedding work, and edited files
 are replaced. A file over the document size limit is reported and skipped (HTTP 400/413).
+
+Files that git ignores (.gitignore, .git/info/exclude, global excludes) are skipped, so
+local-only notes kept inside the repo folder never reach the knowledge base. Pass
+--include-ignored to index them anyway.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 import time
 import urllib.error
@@ -44,16 +49,48 @@ def title_of(path: Path, text: str) -> str:
     return path.stem.replace("-", " ")
 
 
+def git_ignored(files: list[Path]) -> set[Path]:
+    """The subset of `files` that git ignores. Empty if git is unavailable (then nothing is skipped)."""
+    if not files:
+        return set()
+    try:
+        # -z: NUL-separated paths in and out, as bytes. Text mode turns "\n" into "\r\n" on Windows
+        # (git then sees "file.md\r" and matches nothing), and git quotes unusual paths in line mode.
+        result = subprocess.run(  # noqa: S603 - fixed command, paths passed on stdin
+            ["git", "-C", str(REPO_ROOT), "check-ignore", "-z", "--stdin"],  # noqa: S607
+            input=b"\0".join(p.relative_to(REPO_ROOT).as_posix().encode() for p in files),
+            capture_output=True,
+            check=False,
+        )
+    except OSError:
+        print("git not found; not filtering ignored files", file=sys.stderr)
+        return set()
+    # Exit 0: some paths ignored, 1: none ignored, 128: not a repository or another error.
+    if result.returncode not in (0, 1):
+        error = result.stderr.decode(errors="replace").strip()
+        print(f"git check-ignore failed ({error}); not filtering", file=sys.stderr)
+        return set()
+    return {(REPO_ROOT / name.decode()).resolve() for name in result.stdout.split(b"\0") if name}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--gateway", default="http://localhost:4000")
-    parser.add_argument("--paths", nargs="+", default=["docs"], help="files or directories, relative to the repo")
+    parser.add_argument(
+        "--paths", nargs="+", default=["docs"], help="files or directories, relative to the repo"
+    )
+    parser.add_argument("--include-ignored", action="store_true", help="also index files that git ignores")
     args = parser.parse_args()
 
     files: list[Path] = []
     for raw in args.paths:
         path = (REPO_ROOT / raw).resolve()
         files += sorted(path.rglob("*.md")) if path.is_dir() else [path]
+    if not args.include_ignored:
+        ignored = git_ignored(files)
+        if ignored:
+            files = [f for f in files if f.resolve() not in ignored]
+            print(f"skipping {len(ignored)} file(s) that git ignores (use --include-ignored to index them)")
     if not files:
         print("no Markdown files found", file=sys.stderr)
         return 1
@@ -91,7 +128,8 @@ def main() -> int:
             f"knowledge base: {stats['documents']} documents, {stats['chunks']} chunks, "
             f"model {stats['embeddingModel']}, floor {stats['minScore']}"
         )
-    return 1 if outcomes["rejected"] and not (outcomes["inserted"] or outcomes["unchanged"] or outcomes["replaced"]) else 0
+    succeeded = outcomes["inserted"] or outcomes["unchanged"] or outcomes["replaced"]
+    return 1 if outcomes["rejected"] and not succeeded else 0
 
 
 if __name__ == "__main__":
