@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
-from agentmesh_bus import EventBus, InMemoryBus, build_bus
+from agentmesh_bus import EventBus, InMemoryBus, ReconnectingBus, build_bus
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import InMemorySaver
 
@@ -60,12 +60,15 @@ async def build_runtime(settings: Settings, *, offline: bool = False) -> Runtime
     else:
         memory = await build_memory(settings, embeddings, dim)
         checkpointer, close_cp = await build_checkpointer(settings)
-        bus = build_bus(settings.bus_url)
-        try:
-            await bus.connect()
-        except Exception as exc:  # noqa: BLE001
-            log.warning("bus %s unreachable (%s); events stay in-process only", settings.bus_url, exc)
+        if settings.bus_url.startswith("memory://"):
             bus = InMemoryBus()
+        else:
+            # The broker may still be starting (a Docker restart does not honour depends_on), so
+            # never settle for in-process events: keep retrying in the background.
+            bus = ReconnectingBus(
+                lambda: build_bus(settings.bus_url), label=f"bus {_safe_url(settings.bus_url)}"
+            )
+        await bus.connect()
 
     inserted = await seed_knowledge(memory)
     if inserted:
@@ -75,3 +78,9 @@ async def build_runtime(settings: Settings, *, offline: bool = False) -> Runtime
     engine = RunEngine(deps, checkpointer, bus, RunStore(settings.run_store_max_events))
     log.info("runtime ready: provider=%s demo_mode=%s", provider, settings.demo_mode)
     return Runtime(settings, engine, bus, memory, close_cp, provider)
+
+
+def _safe_url(url: str) -> str:
+    """Drop credentials from a broker URL before it reaches the logs."""
+    scheme, _, rest = url.partition("://")
+    return f"{scheme}://{rest.split('@')[-1]}"

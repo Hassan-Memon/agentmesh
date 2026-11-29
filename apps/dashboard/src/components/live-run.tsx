@@ -4,7 +4,13 @@
 // events) and then keeps itself current over Socket.IO: join the run's room, merge incoming
 // events by seq (idempotent, so at-least-once delivery is fine), and refetch the run record
 // when a status-changing event arrives.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+//
+// Catch-up: a run can finish between the server snapshot and the moment the socket joins the
+// room (a real model answers a researcher in about a second). Those events were broadcast to a
+// room nobody had joined yet, so they never arrive. After every join is acknowledged we refetch
+// the run and its persisted events and merge them by seq; anything later arrives live. While the
+// run is not terminal a slow poll does the same, as a net for a dropped socket or bus hiccup.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { getRunsSocket } from '@/lib/socket';
 import { TERMINAL_STATUSES, type Run, type RunEvent } from '@/lib/types';
@@ -13,32 +19,113 @@ import { CancelButton } from './cancel-button';
 import { Timeline } from './timeline';
 
 const STATUS_EVENTS = new Set(['RUN_STARTED', 'INTERRUPT', 'RESUMED', 'DONE', 'FAILED', 'CANCELLED', 'BUDGET_EXCEEDED']);
+const POLL_MS = 4_000;
+
+/**
+ * Apply a status-changing event to the run record directly. Over the bus the browser can see an
+ * event before the gateway has written it to Postgres, so a refetch right after DONE may still
+ * say RUNNING with no output. The events carry everything needed; mirrors RunsService.applyStatus.
+ */
+function applyEvent(run: Run, ev: RunEvent): Run {
+  const p = ev.payload;
+  switch (ev.type) {
+    case 'RUN_STARTED':
+    case 'RESUMED':
+      return { ...run, status: 'RUNNING' };
+    case 'INTERRUPT':
+      return { ...run, status: 'WAITING_APPROVAL', interrupt: p };
+    case 'DONE': {
+      const output = (p.output as Record<string, unknown> | undefined) ?? {};
+      const rejected = p.status === 'REJECTED' || output.status === 'rejected';
+      return { ...run, status: rejected ? 'REJECTED' : 'COMPLETED', output, interrupt: null, usage: ev.usage ?? run.usage };
+    }
+    case 'FAILED':
+    case 'BUDGET_EXCEEDED':
+      return { ...run, status: 'FAILED', error: String(p.error ?? 'unknown error'), usage: ev.usage ?? run.usage };
+    case 'CANCELLED':
+      return {
+        ...run,
+        status: 'CANCELLED',
+        interrupt: null,
+        error: typeof p.reason === 'string' && p.reason ? p.reason : run.error,
+        usage: ev.usage ?? run.usage,
+      };
+    default:
+      return run;
+  }
+}
+
+/** Never let a stale refetch move a run backwards from a terminal status. */
+function newer(current: Run, fetched: Run): Run {
+  if (TERMINAL_STATUSES.has(current.status) && !TERMINAL_STATUSES.has(fetched.status)) return current;
+  return fetched;
+}
+
+function mergeBySeq(prev: RunEvent[], incoming: RunEvent[]): RunEvent[] {
+  if (incoming.length === 0) return prev;
+  const bySeq = new Map(prev.map((e) => [e.seq, e]));
+  let changed = false;
+  for (const e of incoming) {
+    if (!bySeq.has(e.seq)) {
+      bySeq.set(e.seq, e);
+      changed = true;
+    }
+  }
+  return changed ? [...bySeq.values()].sort((a, b) => a.seq - b.seq) : prev;
+}
 
 export function LiveRun({ initialRun, initialEvents }: { initialRun: Run; initialEvents: RunEvent[] }) {
   const [run, setRun] = useState<Run>(initialRun);
   const [events, setEvents] = useState<RunEvent[]>(initialEvents);
   const [connected, setConnected] = useState(false);
 
+  const terminalRef = useRef(TERMINAL_STATUSES.has(initialRun.status));
+
   const refresh = useCallback(async () => {
     try {
-      setRun(await api.run(initialRun.id));
+      const fetched = await api.run(initialRun.id);
+      setRun((current) => {
+        const next = newer(current, fetched);
+        terminalRef.current = TERMINAL_STATUSES.has(next.status);
+        return next;
+      });
     } catch {
-      // transient; the next event will trigger another refresh
+      // transient; the next event or poll will try again
     }
   }, [initialRun.id]);
+
+  /** Refetch run + persisted events and merge: covers events emitted before we joined the room. */
+  const catchUp = useCallback(async () => {
+    try {
+      const persisted = await api.runEvents(initialRun.id);
+      setEvents((prev) => mergeBySeq(prev, persisted));
+    } catch {
+      // transient
+    }
+    await refresh();
+  }, [initialRun.id, refresh]);
 
   useEffect(() => {
     const socket = getRunsSocket();
     const onConnect = () => {
       setConnected(true);
-      socket.emit('join', initialRun.id);
-      void refresh();
+      // The ack fires once the gateway has put us in the room: from here on events arrive live,
+      // and everything before is in the persisted log, so one fetch closes the gap.
+      socket.emit('join', initialRun.id, () => void catchUp());
     };
     const onDisconnect = () => setConnected(false);
     const onEvent = (ev: RunEvent) => {
       if (ev.runId !== initialRun.id) return;
-      setEvents((prev) => (prev.some((e) => e.seq === ev.seq) ? prev : [...prev, ev].sort((a, b) => a.seq - b.seq)));
-      if (STATUS_EVENTS.has(ev.type)) void refresh();
+      setEvents((prev) => mergeBySeq(prev, [ev]));
+      if (STATUS_EVENTS.has(ev.type)) {
+        setRun((current) => {
+          const next = applyEvent(current, ev);
+          terminalRef.current = TERMINAL_STATUSES.has(next.status);
+          return next;
+        });
+        // Still refetch for fields events do not carry (updatedAt); `newer` keeps it from regressing.
+        void refresh();
+      }
     };
 
     socket.on('connect', onConnect);
@@ -46,13 +133,18 @@ export function LiveRun({ initialRun, initialEvents }: { initialRun: Run; initia
     socket.on('run.event', onEvent);
     if (socket.connected) onConnect();
 
+    const poll = setInterval(() => {
+      if (!terminalRef.current) void catchUp();
+    }, POLL_MS);
+
     return () => {
+      clearInterval(poll);
       socket.emit('leave', initialRun.id);
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('run.event', onEvent);
     };
-  }, [initialRun.id, refresh]);
+  }, [initialRun.id, refresh, catchUp]);
 
   const totalTokens = useMemo(() => run.usage?.total_tokens ?? events.filter((e) => e.type === 'TOKEN_USAGE').reduce((n, e) => n + (e.usage?.total_tokens ?? 0), 0), [run.usage, events]);
   const isTerminal = TERMINAL_STATUSES.has(run.status);

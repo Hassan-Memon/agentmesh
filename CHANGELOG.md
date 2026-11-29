@@ -39,6 +39,18 @@ All notable changes to AgentMesh are recorded here. The format follows
   `http://localhost:4000`, which inside the dashboard container is the dashboard itself. Server-side
   requests now use `GATEWAY_INTERNAL_URL` (set to `http://gateway:4000` in Compose); the browser
   keeps using `NEXT_PUBLIC_GATEWAY_URL`.
+- Runs looked stuck at "Running" in the dashboard although they had finished. Three causes, all
+  fixed and checked in a headless browser:
+  - The runtime tried RabbitMQ once at startup. After a restart of all containers it started a
+    few seconds before the broker, fell back to an in-process bus for good, and published
+    nothing, while the gateway (connected to RabbitMQ) waited for broker events. The new
+    `ReconnectingBus` keeps retrying in the background and switches over once connected.
+  - A fast run could finish before the page joined its WebSocket room. The run page now refetches
+    the run and its event log after every acknowledged join, and polls every 4 s until the run
+    is finished.
+  - Over the bus the browser can see DONE before the gateway has saved the output, so a refetch
+    returned no output. The page now applies status, output and errors from the events
+    themselves, and a stale refetch can no longer move a finished run backwards.
 
 ## [0.1.0] - 2026-11-10
 
