@@ -53,3 +53,62 @@ async def test_stub_reports_usage_and_reacts_to_system_prompt() -> None:
     usage = usage_from_message(reply)
     assert usage["prompt_tokens"] > 0 and usage["completion_tokens"] > 0
     assert usage["total_tokens"] == usage["prompt_tokens"] + usage["completion_tokens"]
+
+
+def test_gemini_tool_call_thought_signature_survives_the_round_trip() -> None:
+    """Gemini answers HTTP 400 to a tool result unless the call's thought_signature comes back."""
+    from langchain_core.messages import AIMessage, ToolMessage
+
+    from agentmesh_runtime.llm import TOOL_CALL_EXTRAS_KEY
+
+    s = Settings(
+        demo_mode=False,
+        llm_provider="gemini",
+        gemini_api_key="test",
+        llm_model="gemini-3.5-flash",
+        _env_file=None,
+    )
+    model = build_chat_model(s)
+    signature = {"google": {"thought_signature": "c2lnbmF0dXJl"}}
+    response = {
+        "id": "r1",
+        "object": "chat.completion",
+        "created": 0,
+        "model": "gemini-3.5-flash",
+        "choices": [
+            {
+                "index": 0,
+                "finish_reason": "tool_calls",
+                "message": {
+                    "role": "assistant",
+                    "content": None,
+                    "tool_calls": [
+                        {
+                            "id": "call_1",
+                            "type": "function",
+                            "function": {"name": "calculator", "arguments": '{"expression": "6*7"}'},
+                            "extra_content": signature,
+                        }
+                    ],
+                },
+            }
+        ],
+        "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+    }
+    reply = model._create_chat_result(response).generations[0].message
+    assert isinstance(reply, AIMessage) and reply.tool_calls[0]["id"] == "call_1"
+    assert reply.additional_kwargs[TOOL_CALL_EXTRAS_KEY] == {"call_1": signature}
+
+    history = [
+        HumanMessage(content="compute 6*7"),
+        reply,
+        ToolMessage(content='{"ok": true, "result": 42}', tool_call_id="call_1", name="calculator"),
+    ]
+    payload = model._get_request_payload(history)
+    sent = next(m for m in payload["messages"] if m["role"] == "assistant")
+    assert sent["tool_calls"][0]["extra_content"] == signature
+
+    # Other providers are plain ChatOpenAI and never send the field.
+    groq = build_chat_model(Settings(demo_mode=False, llm_provider="groq", groq_api_key="x", _env_file=None))
+    assert groq.__class__.__name__ == "ChatOpenAI"
+    assert groq.max_retries == 6  # free tiers rate-limit: wait and retry instead of failing the run

@@ -196,6 +196,56 @@ def _find_expression(text: str) -> str:
     return best
 
 
+# Key in AIMessage.additional_kwargs: {tool_call_id: extra_content} as the provider sent it.
+TOOL_CALL_EXTRAS_KEY = "tool_call_extra_content"
+
+
+def _make_signature_preserving_chat_model() -> type:
+    """ChatOpenAI that round-trips the provider-specific `extra_content` of each tool call.
+
+    Gemini's thinking models (gemini-3.x through the OpenAI-compatible endpoint) attach
+    `extra_content.google.thought_signature` to every tool call and answer the next request
+    with a bare HTTP 400 unless that exact value is sent back with the call. langchain-openai
+    1.7 drops the field in both directions: the response parser does not keep it and the
+    request builder rebuilds tool calls from id, name and arguments only.
+
+    This subclass stores the field on the AIMessage when the response arrives and puts it
+    back on the matching tool call when the request is built. Because the AIMessage is part of
+    the graph state, the signature is in the LangGraph checkpoint too, so a run that resumes
+    after a restart still sends it.
+    """
+    from langchain_openai import ChatOpenAI
+
+    class SignaturePreservingChatOpenAI(ChatOpenAI):
+        def _create_chat_result(self, response: Any, generation_info: dict | None = None) -> ChatResult:
+            result = super()._create_chat_result(response, generation_info)
+            raw = response if isinstance(response, dict) else response.model_dump()
+            for choice, generation in zip(raw.get("choices") or [], result.generations, strict=False):
+                extras = {
+                    call["id"]: call["extra_content"]
+                    for call in (choice.get("message") or {}).get("tool_calls") or []
+                    if call.get("id") and call.get("extra_content")
+                }
+                if extras:
+                    generation.message.additional_kwargs[TOOL_CALL_EXTRAS_KEY] = extras
+            return result
+
+        def _get_request_payload(self, input_: Any, *, stop: list[str] | None = None, **kwargs: Any) -> dict:
+            payload = super()._get_request_payload(input_, stop=stop, **kwargs)
+            extras: dict[str, Any] = {}
+            for message in self._convert_input(input_).to_messages():
+                if isinstance(message, AIMessage):
+                    extras.update(message.additional_kwargs.get(TOOL_CALL_EXTRAS_KEY) or {})
+            if extras:
+                for message in payload.get("messages") or []:
+                    for call in message.get("tool_calls") or []:
+                        if call.get("id") in extras:
+                            call["extra_content"] = extras[call["id"]]
+            return payload
+
+    return SignaturePreservingChatOpenAI
+
+
 def _ollama_reachable(base_url: str, timeout: float = 0.8) -> bool:
     try:
         root = base_url.rsplit("/v1", 1)[0]
@@ -237,10 +287,15 @@ def build_chat_model(settings: Settings, provider: str | None = None) -> BaseCha
             base_url=settings.openinfer_base_url,
             api_key=settings.openinfer_api_key or "not-needed",
             temperature=0.2,
+            max_retries=settings.llm_max_retries,
         )
     if provider == "ollama":
         return ChatOpenAI(
-            model=settings.llm_model, base_url=settings.ollama_base_url, api_key="ollama", temperature=0.2
+            model=settings.llm_model,
+            base_url=settings.ollama_base_url,
+            api_key="ollama",
+            temperature=0.2,
+            max_retries=settings.llm_max_retries,
         )
     if provider in PROVIDER_BASE_URLS:
         key = {
@@ -250,8 +305,14 @@ def build_chat_model(settings: Settings, provider: str | None = None) -> BaseCha
         }[provider]
         if not key:
             raise ValueError(f"LLM_PROVIDER={provider} requires {provider.upper()}_API_KEY")
-        return ChatOpenAI(
-            model=settings.llm_model, base_url=PROVIDER_BASE_URLS[provider], api_key=key, temperature=0.2
+        # Gemini needs its tool-call thought signatures sent back; the others ignore the field.
+        model_class = _make_signature_preserving_chat_model() if provider == "gemini" else ChatOpenAI
+        return model_class(
+            model=settings.llm_model,
+            base_url=PROVIDER_BASE_URLS[provider],
+            api_key=key,
+            temperature=0.2,
+            max_retries=settings.llm_max_retries,
         )
     raise ValueError(f"unknown LLM provider {provider!r}")
 

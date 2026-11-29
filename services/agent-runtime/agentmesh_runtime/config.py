@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     groq_api_key: str | None = None
     gemini_api_key: str | None = None
     openrouter_api_key: str | None = None
+    # Retries for a model call that fails with 429 / 5xx / a timeout. The OpenAI client backs off
+    # exponentially (capped at 8 s) and honours Retry-After, so free tiers wait instead of failing
+    # the run. Each retry is inside the node, so cancel still interrupts it.
+    llm_max_retries: int = Field(default=6, ge=0, le=10)
 
     # Embeddings. "fastembed" is a local ONNX model: real neural embeddings, no key, no rate
     # limit. "gemini" uses the free Gemini embeddings API. Empty model = the provider's default.
