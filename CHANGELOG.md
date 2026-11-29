@@ -31,7 +31,7 @@ All notable changes to AgentMesh are recorded here. The format follows
   document and in total, query length, result count, tool rounds, tool calls per round, tool
   output size, tool timeout and embedding calls per minute. Requests over a limit are refused
   with the number in the message before any work is done.
-- 56 more runtime tests (95 in total) and 8 more gateway tests (31 in total). `infra/smoke.sh`
+- 57 more runtime tests (96 in total) and 8 more gateway tests (31 in total). `infra/smoke.sh`
   gained four scenarios: knowledge API, tools with restart recovery and an exactly-one-note
   check in Postgres, tools with cancellation, tools with a token budget.
 
@@ -45,6 +45,9 @@ All notable changes to AgentMesh are recorded here. The format follows
   old `agent_memories` table is no longer read and can be dropped.
 
 ### Fixed
+- The engineer's forced final answer (when the tool-round limit is reached) used
+  `tool_choice="none"`, which Groq rejects with HTTP 400 when the model still wants a tool.
+  The final round is now a plain completion with the tool results given as text. (ADR-0008)
 - Tool calling on Gemini failed on the second model call with a bare HTTP 400. Gemini's thinking
   models require each tool call's `thought_signature` to be sent back, and `langchain-openai`
   drops it. The Gemini adapter now round-trips it (stored on the message, so it also survives a

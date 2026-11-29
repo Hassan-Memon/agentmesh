@@ -139,8 +139,14 @@ class LoopingStub(StubChatModel):
         **kwargs: Any,
     ) -> ChatResult:
         rounds = sum(isinstance(m, ToolMessage) for m in messages)
-        if self.tool_choice_none:
-            message = AIMessage(content=f"stopped after {rounds} tool results")
+        if not self.bound_tools:
+            # The final round: no tools bound, no tool messages, results arrive as text.
+            assert rounds == 0, "tool-call messages must not reach a model without tools"
+            transcript = str(messages[-1].content)
+            assert "Tool results from this run:" in transcript and "calculator(" in transcript
+            system = str(messages[0].content)
+            assert "record_note" not in system and "knowledge_search" not in system  # no tool talk
+            message = AIMessage(content=f"stopped after {transcript.count('-> ok')} tool results")
         else:
             calls = [
                 {"name": "calculator", "args": {"expression": f"{rounds} + {i}"}, "id": f"c{rounds}_{i}"}
@@ -163,7 +169,7 @@ async def test_step_and_fan_out_limits_end_a_runaway_loop_with_an_answer(runtime
     assert len(tools_called(events)) == 3 * 4  # 3 rounds, 4 executed per round, 6 skipped each
     output = events[-1]["payload"]["output"]
     assert output["tool_steps"] == 3 and output["tool_steps_limit"] == 3
-    assert output["answer"].startswith("stopped after")
+    assert output["answer"] == "stopped after 12 tool results"
 
 
 async def test_input_over_the_character_limit_is_refused_before_any_event(runtime: Runtime) -> None:
@@ -186,3 +192,27 @@ def test_trim_tool_rounds_drops_whole_rounds_oldest_first() -> None:
     assert isinstance(trimmed[0], AIMessage) and len(trimmed) < len(history)
     assert trim_tool_rounds(history, budget_tokens=1) == history[-2:]  # the newest round is always kept
     assert trim_tool_rounds([HumanMessage(content="hi")], budget_tokens=1)
+
+
+class RefusingFinalStub(LoopingStub):
+    """Like LoopingStub, but the provider rejects the final (tool-less) completion, as Groq does."""
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):  # type: ignore[override]
+        if not self.bound_tools:
+            raise RuntimeError("Error code: 400 - Tool choice is none, but model called a tool")
+        return super()._generate(messages, stop, run_manager, **kwargs)
+
+
+async def test_a_refused_final_completion_still_ends_the_run_with_the_results(runtime: Runtime) -> None:
+    engine = runtime.engine
+    settings = engine.deps.settings.model_copy(update={"agent_max_tool_steps": 1})
+    deps = AgentDeps(settings=settings, model=RefusingFinalStub(), memory=engine.deps.memory)
+    refusing = RunEngine(deps, engine.checkpointer, engine.bus, RunStore())
+    events = await collect(refusing.start_run("e8", "engineer", "x"))
+    assert events[-1]["type"] == "DONE" and events[-1]["payload"]["status"] == "COMPLETED"
+    assert any(e["type"] == "LOG" and "final answer failed" in e["payload"]["error"] for e in events)
+    output = events[-1]["payload"]["output"]
+    assert output["final_answer_by_model"] is False
+    assert output["answer"].startswith("The model could not write a final summary")
+    assert "calculator(" in output["answer"]
+    assert len(output["tool_calls"]) == 4

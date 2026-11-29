@@ -40,7 +40,7 @@ Close with what breaks first at 10x (lesson 02).
 
 ## Numbers to quote
 
-- 95 offline runtime tests in about 5 s; 12 bus tests; 31 gateway Jest tests with mocked
+- 96 offline runtime tests in about 5 s; 12 bus tests; 31 gateway Jest tests with mocked
   gRPC and Prisma; `infra/smoke.sh` runs 8 scenarios against the real stack.
 - 9 RPCs, 13 event types, 7 run statuses, 4 agents, 3 tools (one of them writes).
 - Retrieval on this repo's docs, 34 paraphrased questions: hit@5 0.68 for the hash baseline,

@@ -65,8 +65,16 @@ arguments; the dashboard shows them on the approval card. A rejection becomes a 
 
 **Bounded loop.** `AGENT_MAX_TOOL_STEPS` rounds (6), `AGENT_MAX_TOOL_CALLS_PER_STEP` calls per
 round (4, the rest are answered with "skipped"), and the run's token budget, checked by the
-engine after every model call. On the last round the model is called with
-`tool_choice="none"`, so a run ends with an answer rather than an error.
+engine after every model call. On the last round the model gets no tools and sees the earlier
+tool rounds as plain text, so a run ends with an answer rather than an error. `tool_choice="none"`
+was the first version and is not enough: Groq's `gpt-oss-20b` answers HTTP 400 "model called a
+tool" whenever the model still wants one, and it keeps wanting one as long as tool-call messages
+are in the history, and as long as the system prompt names the tools. The final round therefore
+uses its own prompt with no tool instructions. If the provider still refuses, the run ends
+COMPLETED with the gathered results and `final_answer_by_model: false`, plus a LOG event with
+the error: the tool results are real evidence, and losing them to a summary failure would be
+the worse outcome. Found by sending one request per provider, not by the test suite, which
+only has the stub model.
 
 **Prompt injection.** The system prompt says tool output is data. That is advice to the
 model, not a control. The control is structural: the only tool that changes anything cannot

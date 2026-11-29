@@ -277,7 +277,7 @@ Architecture decisions are in [`docs/adr/`](docs/adr/). Who this is for and why 
 
 MVP, version 0.1.0. See [CHANGELOG.md](CHANGELOG.md) for the full history.
 
-Verified offline: 95 agent-runtime tests (1 more, the local-embedding-model gate, is opt-in),
+Verified offline: 96 agent-runtime tests (1 more, the local-embedding-model gate, is opt-in),
 12 event-bus tests and 31 gateway tests, including resume after a runtime restart, cancellation
 during a model call, token budgets, idempotent starts, the tool executor, exactly-once writes and
 the retrieval evaluation gate. The gateway and dashboard build and lint cleanly, and all three

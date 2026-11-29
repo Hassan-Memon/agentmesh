@@ -6,8 +6,11 @@
 asked for through the ToolExecutor and feeds the results back. The loop is bounded three
 ways, each fixed in config: tool rounds per run (`AGENT_MAX_TOOL_STEPS`), calls per round
 (`AGENT_MAX_TOOL_CALLS_PER_STEP`) and the run's token budget, which the engine enforces on
-every TOKEN_USAGE event. On the last allowed round the model is called with tool_choice
-"none", so the run always ends with an answer instead of an error.
+every TOKEN_USAGE event. On the last allowed round the model gets no tools and sees the earlier
+tool rounds as plain text, so the run always ends with an answer instead of an error. (Sending
+`tool_choice="none"` is not enough: Groq's gpt-oss answers HTTP 400 "model called a tool"
+whenever the model still wants one, and it keeps wanting one while tool rounds are in the
+history.)
 
 Three properties worth knowing when reading `act`:
 
@@ -24,6 +27,7 @@ Three properties worth knowing when reading `act`:
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
@@ -51,28 +55,55 @@ SYSTEM = (
     "you calculated."
 )
 APPROVAL_QUESTION = "The agent wants to run a tool that writes data. Approve to run it, reject to skip it."
-FINAL_STEP_NOTE = "\nYou have used all your tool steps. Answer now with what you have."
+# The final round must not mention tools at all: given the tool list, gpt-oss on Groq still emits
+# a tool call, and the API rejects the request (HTTP 400) instead of returning text.
+FINAL_SYSTEM = (
+    "You are the AgentMesh engineering agent. Write the final answer to the task using only the "
+    "results listed under it; they are everything that was gathered. State the numbers from the "
+    "results and cite the titles you rely on in square brackets. If something was not gathered, say "
+    "so instead of guessing. Plain prose, concise."
+)
 
 
 def build_graph(deps: AgentDeps) -> StateGraph:
     settings = deps.settings
     schemas = deps.tools.openai_schemas()
     with_tools = deps.model.bind_tools(schemas)
-    # Same schemas, but the model may not call them: used for the forced final answer.
-    answer_only = deps.model.bind_tools(schemas, tool_choice="none")
 
     @traced("think")
     async def think(state: AgentState) -> dict[str, Any]:
         steps = int(state.get("tool_steps", 0))
         can_use_tools = steps < settings.agent_max_tool_steps
-        system = SYSTEM if can_use_tools else SYSTEM + FINAL_STEP_NOTE
-        history = trim_tool_rounds(list(state.get("messages", [])), settings.context_budget_tokens)
-        messages: list[BaseMessage] = [
-            SystemMessage(content=system),
-            HumanMessage(content=state["input"]),
-            *history,
-        ]
-        reply = await (with_tools if can_use_tools else answer_only).ainvoke(messages)
+        if can_use_tools:
+            history = trim_tool_rounds(list(state.get("messages", [])), settings.context_budget_tokens)
+            messages: list[BaseMessage] = [
+                SystemMessage(content=SYSTEM),
+                HumanMessage(content=state["input"]),
+                *history,
+            ]
+            reply = await with_tools.ainvoke(messages)
+        else:
+            # Final round: a plain completion. No tools, and no tool-call messages in the history
+            # (the model would imitate them); what the tools returned is given as text instead.
+            transcript = tool_transcript(list(state.get("tool_log", [])))
+            messages = [
+                SystemMessage(content=FINAL_SYSTEM),
+                HumanMessage(content=state["input"] + transcript),
+            ]
+            try:
+                reply = await deps.model.ainvoke(messages)
+            except Exception as exc:  # noqa: BLE001 - the gathered results are still worth returning
+                # The provider refused the final completion. The run has real results; end it with
+                # them and say plainly that the model did not write the summary.
+                stream_writer()({"type": "log", "node": "think", "error": f"final answer failed: {exc}"})
+                reply = AIMessage(
+                    content=(
+                        "The model could not write a final summary "
+                        f"({type(exc).__name__}: {str(exc)[:200]}). Results gathered by the tools:"
+                        + (transcript.split("Tool results from this run:", 1)[-1] or " none")
+                    ),
+                    usage_metadata={"input_tokens": 0, "output_tokens": 0, "total_tokens": 0},
+                )
         usage = usage_from_message(reply)
         if can_use_tools and getattr(reply, "tool_calls", None):
             return {"messages": [reply], "usage": usage}
@@ -87,6 +118,7 @@ def build_graph(deps: AgentDeps) -> StateGraph:
                 "sources": _sources(state.get("context", [])),
                 "tool_steps": steps,
                 "tool_steps_limit": settings.agent_max_tool_steps,
+                "final_answer_by_model": not text.startswith("The model could not write a final summary"),
             },
         }
 
@@ -189,6 +221,22 @@ def build_graph(deps: AgentDeps) -> StateGraph:
     graph.add_conditional_edges("think", route, {"act": "act", END: END})
     graph.add_edge("act", "think")
     return graph
+
+
+def tool_transcript(tool_log: list[dict[str, Any]], max_chars: int = 6000) -> str:
+    """The run's tool calls and results as text, newest kept whole when it does not all fit."""
+    if not tool_log:
+        return ""
+    lines = []
+    for entry in tool_log:
+        ok = entry.get("ok")
+        outcome = f"ok: {entry.get('preview', '')}" if ok else f"failed: {entry.get('error', '')}"
+        args = json.dumps(entry.get("args", {}), default=str)
+        lines.append(f"- {entry.get('tool')}({args}) -> {outcome}")
+    text = "\n".join(lines)
+    if len(text) > max_chars:
+        text = "[earlier tool results omitted]\n" + text[-max_chars:]
+    return "\n\nTool results from this run:\n" + text
 
 
 def trim_tool_rounds(history: list[BaseMessage], budget_tokens: int) -> list[BaseMessage]:
