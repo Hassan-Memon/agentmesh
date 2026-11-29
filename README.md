@@ -225,14 +225,25 @@ Architecture decisions are in [`docs/adr/`](docs/adr/). Who this is for and why 
 MVP, version 0.1.0. See [CHANGELOG.md](CHANGELOG.md) for the full history.
 
 Verified: 39 agent-runtime tests, 9 event-bus tests and 23 gateway tests pass offline, including
-resume after a runtime restart, cancellation during a model call, token budgets and idempotent starts. The gateway
-and dashboard build and lint cleanly, and all three Docker images build. The gateway talks to the
-Python runtime over real gRPC, and a human approval pause and resume works end to end over gRPC.
-The public demo was checked in a browser at desktop and phone widths.
+resume after a runtime restart, cancellation during a model call, token budgets and idempotent starts.
+The gateway and dashboard build and lint cleanly, and all three Docker images build.
 
-Not yet verified: the full `docker compose up` stack against a real Postgres and RabbitMQ, the
-Kafka adapter against a broker, and calls to a real LLM provider. Authentication and multi-tenancy
-are not built yet.
+Verified on 29 November 2026 against the full `docker compose up` stack (real Postgres + pgvector,
+RabbitMQ, gateway, runtime, dashboard) with `infra/smoke.sh`, first with the stub model and then
+with Groq `openai/gpt-oss-20b`: a reviewer run paused for approval, the `agent-runtime` container
+was restarted, the run was approved and completed with event seq 1..12 contiguous; a waiting run was
+cancelled and then refused approval (409); a writer with a 1-token cap ended with `BUDGET_EXCEEDED`;
+two `POST /runs` with the same `Idempotency-Key` returned one run. The researcher answered with
+pgvector sources on the real model.
+
+```bash
+docker compose -f infra/docker-compose.yml up --build -d
+bash infra/smoke.sh          # prints PASS per scenario, exits non-zero on the first failure
+```
+
+Not yet verified: the Kafka adapter against a broker, Gemini and OpenRouter end to end (the adapter
+is the same OpenAI-compatible client as Groq, but each model id must exist for your key).
+Authentication and multi-tenancy are not built yet.
 
 ## License
 

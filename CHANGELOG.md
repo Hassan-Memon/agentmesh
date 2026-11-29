@@ -22,9 +22,18 @@ All notable changes to AgentMesh are recorded here. The format follows
   column; retries return the first run. The dashboard sends a fresh key per submit.
 - 14 runtime tests (`tests/test_durability.py`), 2 gRPC tests and 12 gateway tests for the above.
 
+- `infra/smoke.sh`: end-to-end check of restart recovery, cancel, budget and idempotency against
+  the running Compose stack. Verified with the stub model and with Groq.
+
 ### Changed
 - Prisma migration `20261129000000_cancel_and_idempotency` adds `CANCELLED` to `RunStatus` and
   `Run.idempotencyKey`.
+
+### Fixed
+- `docker compose up` never saw the repo-root `.env` (Compose reads the one next to the compose
+  file), so API keys and `DEMO_MODE=0` were silently ignored. The runtime service now loads
+  `../.env` with `env_file`, and the `environment` block no longer repeats those variables, which
+  would have overridden the file with empty defaults.
 
 ## [0.1.0] - 2026-11-10
 
