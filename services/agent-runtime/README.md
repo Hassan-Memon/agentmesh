@@ -4,7 +4,7 @@ Python gRPC server that hosts LangGraph agents for AgentMesh.
 
 ```bash
 uv sync                                  # creates .venv, installs agentmesh-bus from ../../packages/bus
-DEMO_MODE=1 uv run pytest                # 94 offline tests: stub LLM, in-memory bus and checkpointer
+DEMO_MODE=1 uv run pytest                # 95 offline tests: stub LLM, in-memory bus and checkpointer
 uv run python -m agentmesh_runtime       # gRPC server on :50051
 uv run python -m scripts.gen_proto       # regenerate stubs after editing proto/agentmesh/v1/agent.proto
 uv run python -m scripts.eval_retrieval  # retrieval metrics per embedding model -> docs/evals/

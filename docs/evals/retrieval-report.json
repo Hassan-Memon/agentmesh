@@ -1,0 +1,1908 @@
+{
+  "generated_at": "2026-11-29 15:01 UTC",
+  "reports": [
+    {
+      "model": "stub:hash-128",
+      "dim": 128,
+      "documents": 19,
+      "chunks": 175,
+      "queries": 34,
+      "k": 5,
+      "hit@1": 0.2647,
+      "hit@5": 0.6765,
+      "recall@5": 0.5833,
+      "mrr": 0.4227,
+      "ndcg@5": 0.4061,
+      "ingest_seconds": 0.03,
+      "query_ms_p50": 3.0,
+      "query_ms_max": 6.3,
+      "default_min_score": 0.05,
+      "floor_sweep": [
+        {
+          "floor": 0.255,
+          "unanswerable_rejected": 0.0,
+          "correct_kept": 1.0
+        },
+        {
+          "floor": 0.282,
+          "unanswerable_rejected": 0.167,
+          "correct_kept": 1.0
+        },
+        {
+          "floor": 0.309,
+          "unanswerable_rejected": 0.167,
+          "correct_kept": 1.0
+        },
+        {
+          "floor": 0.336,
+          "unanswerable_rejected": 0.5,
+          "correct_kept": 1.0
+        },
+        {
+          "floor": 0.363,
+          "unanswerable_rejected": 0.5,
+          "correct_kept": 0.889
+        },
+        {
+          "floor": 0.39,
+          "unanswerable_rejected": 0.667,
+          "correct_kept": 0.778
+        },
+        {
+          "floor": 0.417,
+          "unanswerable_rejected": 0.667,
+          "correct_kept": 0.778
+        },
+        {
+          "floor": 0.444,
+          "unanswerable_rejected": 0.833,
+          "correct_kept": 0.667
+        },
+        {
+          "floor": 0.471,
+          "unanswerable_rejected": 0.833,
+          "correct_kept": 0.667
+        },
+        {
+          "floor": 0.498,
+          "unanswerable_rejected": 0.833,
+          "correct_kept": 0.556
+        },
+        {
+          "floor": 0.525,
+          "unanswerable_rejected": 1.0,
+          "correct_kept": 0.444
+        },
+        {
+          "floor": 0.552,
+          "unanswerable_rejected": 1.0,
+          "correct_kept": 0.111
+        },
+        {
+          "floor": 0.579,
+          "unanswerable_rejected": 1.0,
+          "correct_kept": 0.0
+        }
+      ],
+      "top_score_correct_min": 0.3482,
+      "top_score_unanswerable_max": 0.4996,
+      "misses": [
+        {
+          "q": "Why did we pick a binary RPC protocol instead of JSON over HTTP for calls between services?",
+          "top": [
+            "docs/learn/03-concepts/prisma.md",
+            "docs/learn/03-concepts/websockets-vs-sse-vs-webrtc.md",
+            "docs/learn/03-concepts/langgraph-interrupts-and-checkpoints.md"
+          ]
+        },
+        {
+          "q": "How does the TypeScript service call the Python one without a code generation step?",
+          "top": [
+            "docs/adr/0003-nest-gateway-python-agents.md",
+            "docs/learn/03-concepts/context-window-budgeting.md",
+            "docs/adr/0005-human-in-the-loop-design.md"
+          ]
+        },
+        {
+          "q": "Which message queue is used out of the box, and can it be swapped for another?",
+          "top": [
+            "docs/positioning.md",
+            "docs/learn/03-concepts/grpc-and-protobuf.md",
+            "docs/learn/03-concepts/websockets-vs-sse-vs-webrtc.md"
+          ]
+        },
+        {
+          "q": "At what point should I move to a log-based streaming platform?",
+          "top": [
+            "docs/adr/0005-human-in-the-loop-design.md",
+            "docs/adr/0007-live-updates-independent-of-timing.md",
+            "docs/positioning.md"
+          ]
+        },
+        {
+          "q": "Why are the API layer and the agents written in two different programming languages?",
+          "top": [
+            "docs/adr/0001-grpc-between-gateway-and-agents.md",
+            "docs/adr/0007-live-updates-independent-of-timing.md",
+            "docs/learn/03-concepts/context-window-budgeting.md"
+          ]
+        },
+        {
+          "q": "What does a service do if the broker is not up yet when it boots?",
+          "top": [
+            "docs/positioning.md",
+            "docs/learn/03-concepts/grpc-and-protobuf.md",
+            "docs/adr/0005-human-in-the-loop-design.md"
+          ]
+        },
+        {
+          "q": "Which SQL operator measures the angle between two embeddings?",
+          "top": [
+            "docs/adr/0003-nest-gateway-python-agents.md",
+            "docs/adr/0001-grpc-between-gateway-and-agents.md",
+            "docs/learn/03-concepts/langgraph-interrupts-and-checkpoints.md"
+          ]
+        },
+        {
+          "q": "How are services wired together in the gateway framework, for someone used to FastAPI?",
+          "top": [
+            "docs/learn/03-concepts/prisma.md",
+            "docs/adr/0003-nest-gateway-python-agents.md",
+            "docs/adr/0001-grpc-between-gateway-and-agents.md"
+          ]
+        },
+        {
+          "q": "How does dark mode avoid a flash when the page loads?",
+          "top": [
+            "docs/adr/0006-cancel-budget-recovery.md",
+            "docs/learn/03-concepts/context-window-budgeting.md",
+            "docs/learn/03-concepts/websockets-vs-sse-vs-webrtc.md"
+          ]
+        },
+        {
+          "q": "How do I check that a deployment actually works?",
+          "top": [
+            "docs/learn/03-concepts/langgraph-interrupts-and-checkpoints.md",
+            "docs/learn/03-concepts/message-brokers-and-delivery-guarantees.md",
+            "docs/positioning.md"
+          ]
+        },
+        {
+          "q": "How does the frontend learn the backend address at build time versus at run time?",
+          "top": [
+            "docs/adr/0007-live-updates-independent-of-timing.md",
+            "docs/learn/03-concepts/websockets-vs-sse-vs-webrtc.md",
+            "docs/adr/0005-human-in-the-loop-design.md"
+          ]
+        }
+      ],
+      "per_query": [
+        {
+          "q": "Why did we pick a binary RPC protocol instead of JSON over HTTP for calls between services?",
+          "top": [
+            "docs/learn/03-concepts/prisma.md",
+            "docs/learn/03-concepts/websockets-vs-sse-vs-webrtc.md",
+            "docs/learn/03-concepts/langgraph-interrupts-and-checkpoints.md"
+          ],
+          "top_score": 0.42,
+          "hit@1": 0.0,
+          "hit@5": 0.0,
+          "recall@5": 0.0,
+          "rr": 0.16666666666666666,
+          "ndcg@5": 0.0,
+          "ms": 2.7871999991475604
+        },
+        {
+          "q": "How does the TypeScript service call the Python one without a code generation step?",
+          "top": [
+            "docs/adr/0003-nest-gateway-python-agents.md",
+            "docs/learn/03-concepts/context-window-budgeting.md",
+            "docs/adr/0005-human-in-the-loop-design.md"
+          ],
+          "top_score": 0.4602,
+          "hit@1": 0.0,
+          "hit@5": 0.0,
+          "recall@5": 0.0,
+          "rr": 0.0,
+          "ndcg@5": 0.0,
+          "ms": 2.8152999984740745
+        },
+        {
+          "q": "Which message queue is used out of the box, and can it be swapped for another?",
+          "top": [
+            "docs/positioning.md",
+            "docs/learn/03-concepts/grpc-and-protobuf.md",
+            "docs/learn/03-concepts/websockets-vs-sse-vs-webrtc.md"
+          ],
+          "top_score": 0.4575,
+          "hit@1": 0.0,
+          "hit@5": 0.0,
+          "recall@5": 0.0,
+          "rr": 0.16666666666666666,
+          "ndcg@5": 0.0,
+          "ms": 2.8815999976359308
+        },
+        {
+          "q": "At what point should I move to a log-based streaming platform?",
+          "top": [
+            "docs/adr/0005-human-in-the-loop-design.md",
+            "docs/adr/0007-live-updates-independent-of-timing.md",
+            "docs/positioning.md"
+          ],
+          "top_score": 0.377,
+          "hit@1": 0.0,
+          "hit@5": 0.0,
+          "recall@5": 0.0,
+          "rr": 0.0,
+          "ndcg@5": 0.0,
+          "ms": 2.8000000020256266
+        },
+        {
+          "q": "Can the same event arrive twice, and what stops it being stored twice?",
+          "top": [
+            "docs/positioning.md",
+            "docs/adr/0006-cancel-budget-recovery.md",
+            "docs/learn/03-concepts/context-window-budgeting.md"
+          ],
+          "top_score": 0.3963,
+          "hit@1": 0.0,
+          "hit@5": 1.0,
+          "recall@5": 0.5,
+          "rr": 0.2,
+          "ndcg@5": 0.23719771276929622,
+          "ms": 2.705499999137828
+        },
+        {
+          "q": "Why are the API layer and the agents written in two different programming languages?",
+          "top": [
+            "docs/adr/0001-grpc-between-gateway-and-agents.md",
+            "docs/adr/0007-live-updates-independent-of-timing.md",
+            "docs/learn/03-concepts/context-window-budgeting.md"
+          ],
+          "top_score": 0.5786,
+          "hit@1": 0.0,
+          "hit@5": 0.0,
+          "recall@5": 0.0,
+          "rr": 0.14285714285714285,
+          "ndcg@5": 0.0,
+          "ms": 2.8018000011797994
+        },
+        {
+          "q": "Where is the state of a paused run kept so it can continue later?",
+          "top": [
+            "docs/adr/0005-human-in-the-loop-design.md",
+            "docs/adr/0007-live-updates-independent-of-timing.md",
+            "docs/learn/03-concepts/websockets-vs-sse-vs-webrtc.md"
+          ],
+          "top_score": 0.5788,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 0.3333333333333333,
+          "rr": 1.0,
+          "ndcg@5": 0.46927872602275644,
+          "ms": 2.9152000024623703
+        },
+        {
+          "q": "Why not start with a dedicated vector database?",
+          "top": [
+            "docs/adr/0004-postgres-checkpoints-and-pgvector-first.md",
+            "docs/positioning.md",
+            "docs/learn/03-concepts/pgvector-and-hnsw.md"
+          ],
+          "top_score": 0.3899,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 0.9197207891481876,
+          "ms": 6.272800001170253
+        },
+        {
+          "q": "How does a person sign off on or turn down what an agent produced?",
+          "top": [
+            "docs/learn/03-concepts/grpc-and-protobuf.md",
+            "docs/learn/03-concepts/nestjs-modules-providers-di.md",
+            "docs/learn/03-concepts/message-brokers-and-delivery-guarantees.md"
+          ],
+          "top_score": 0.3965,
+          "hit@1": 0.0,
+          "hit@5": 1.0,
+          "recall@5": 0.5,
+          "rr": 0.2,
+          "ndcg@5": 0.23719771276929622,
+          "ms": 4.699400000390597
+        },
+        {
+          "q": "What happens to a run that is waiting on a human if the Python process dies and comes back?",
+          "top": [
+            "docs/adr/0005-human-in-the-loop-design.md",
+            "docs/adr/0006-cancel-budget-recovery.md",
+            "docs/positioning.md"
+          ],
+          "top_score": 0.5326,
+          "hit@1": 0.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 0.5,
+          "ndcg@5": 0.6509209298071326,
+          "ms": 3.095299998676637
+        },
+        {
+          "q": "How do I stop an agent that is in the middle of calling the model?",
+          "top": [
+            "docs/adr/0005-human-in-the-loop-design.md",
+            "docs/learn/03-concepts/context-window-budgeting.md",
+            "docs/adr/0003-nest-gateway-python-agents.md"
+          ],
+          "top_score": 0.5637,
+          "hit@1": 0.0,
+          "hit@5": 1.0,
+          "recall@5": 0.5,
+          "rr": 0.25,
+          "ndcg@5": 0.2640681225725909,
+          "ms": 3.153300000121817
+        },
+        {
+          "q": "How is the spend of a single run capped?",
+          "top": [
+            "docs/adr/0006-cancel-budget-recovery.md",
+            "docs/learn/03-concepts/grpc-and-protobuf.md",
+            "docs/adr/0005-human-in-the-loop-design.md"
+          ],
+          "top_score": 0.4284,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 3.1909999997878913
+        },
+        {
+          "q": "Why did runs look stuck in the UI after they had already finished?",
+          "top": [
+            "docs/learn/03-concepts/prisma.md",
+            "docs/adr/0003-nest-gateway-python-agents.md",
+            "docs/adr/0007-live-updates-independent-of-timing.md"
+          ],
+          "top_score": 0.423,
+          "hit@1": 0.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 0.3333333333333333,
+          "ndcg@5": 0.5,
+          "ms": 2.6923000004899222
+        },
+        {
+          "q": "What does a service do if the broker is not up yet when it boots?",
+          "top": [
+            "docs/positioning.md",
+            "docs/learn/03-concepts/grpc-and-protobuf.md",
+            "docs/adr/0005-human-in-the-loop-design.md"
+          ],
+          "top_score": 0.3589,
+          "hit@1": 0.0,
+          "hit@5": 0.0,
+          "recall@5": 0.0,
+          "rr": 0.16666666666666666,
+          "ndcg@5": 0.0,
+          "ms": 2.608300001156749
+        },
+        {
+          "q": "How are long conversations kept within the model's input size?",
+          "top": [
+            "docs/learn/03-concepts/context-window-budgeting.md",
+            "docs/learn/03-concepts/langgraph-interrupts-and-checkpoints.md",
+            "docs/adr/0005-human-in-the-loop-design.md"
+          ],
+          "top_score": 0.3482,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 2.715799997531576
+        },
+        {
+          "q": "How is the length of a prompt measured before it is sent?",
+          "top": [
+            "docs/learn/03-concepts/context-window-budgeting.md",
+            "docs/learn/03-concepts/grpc-and-protobuf.md",
+            "docs/adr/0005-human-in-the-loop-design.md"
+          ],
+          "top_score": 0.5379,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 3.35339999946882
+        },
+        {
+          "q": "How do I keep the container image small?",
+          "top": [
+            "docs/deploy.md",
+            "docs/adr/0007-live-updates-independent-of-timing.md",
+            "docs/learn/03-concepts/context-window-budgeting.md"
+          ],
+          "top_score": 0.4097,
+          "hit@1": 0.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 0.25,
+          "ndcg@5": 0.43067655807339306,
+          "ms": 2.90359999780776
+        },
+        {
+          "q": "Why does the process inside the container not run as the superuser?",
+          "top": [
+            "docs/adr/0006-cancel-budget-recovery.md",
+            "docs/learn/03-concepts/docker-multistage.md",
+            "docs/adr/0005-human-in-the-loop-design.md"
+          ],
+          "top_score": 0.5941,
+          "hit@1": 0.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 0.5,
+          "ndcg@5": 0.6309297535714575,
+          "ms": 4.101999998965766
+        },
+        {
+          "q": "Which approximate nearest neighbour index is used, and why not the clustering-based one?",
+          "top": [
+            "docs/adr/0004-postgres-checkpoints-and-pgvector-first.md",
+            "docs/positioning.md",
+            "docs/deploy.md"
+          ],
+          "top_score": 0.4779,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 0.5,
+          "rr": 1.0,
+          "ndcg@5": 0.6131471927654584,
+          "ms": 2.969900000607595
+        },
+        {
+          "q": "Which SQL operator measures the angle between two embeddings?",
+          "top": [
+            "docs/adr/0003-nest-gateway-python-agents.md",
+            "docs/adr/0001-grpc-between-gateway-and-agents.md",
+            "docs/learn/03-concepts/langgraph-interrupts-and-checkpoints.md"
+          ],
+          "top_score": 0.4303,
+          "hit@1": 0.0,
+          "hit@5": 0.0,
+          "recall@5": 0.0,
+          "rr": 0.0,
+          "ndcg@5": 0.0,
+          "ms": 2.827599997544894
+        },
+        {
+          "q": "How do I define a table and roll out schema changes in the gateway?",
+          "top": [
+            "docs/learn/03-concepts/prisma.md",
+            "docs/adr/0001-grpc-between-gateway-and-agents.md",
+            "docs/adr/0005-human-in-the-loop-design.md"
+          ],
+          "top_score": 0.5268,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 4.4822999989264645
+        },
+        {
+          "q": "How can I unit test the gateway without a real database?",
+          "top": [
+            "docs/learn/03-concepts/prisma.md",
+            "docs/learn/03-concepts/websockets-vs-sse-vs-webrtc.md",
+            "docs/deploy.md"
+          ],
+          "top_score": 0.5056,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 0.5,
+          "rr": 1.0,
+          "ndcg@5": 0.6131471927654584,
+          "ms": 3.347499998199055
+        },
+        {
+          "q": "How are services wired together in the gateway framework, for someone used to FastAPI?",
+          "top": [
+            "docs/learn/03-concepts/prisma.md",
+            "docs/adr/0003-nest-gateway-python-agents.md",
+            "docs/adr/0001-grpc-between-gateway-and-agents.md"
+          ],
+          "top_score": 0.5533,
+          "hit@1": 0.0,
+          "hit@5": 0.0,
+          "recall@5": 0.0,
+          "rr": 0.0,
+          "ndcg@5": 0.0,
+          "ms": 2.99510000331793
+        },
+        {
+          "q": "How is an incoming request body checked before the handler runs?",
+          "top": [
+            "docs/adr/0003-nest-gateway-python-agents.md",
+            "docs/learn/03-concepts/nestjs-modules-providers-di.md",
+            "docs/adr/0001-grpc-between-gateway-and-agents.md"
+          ],
+          "top_score": 0.3912,
+          "hit@1": 0.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 0.5,
+          "ndcg@5": 0.6309297535714575,
+          "ms": 3.468599999905564
+        },
+        {
+          "q": "Which parts of the UI render on the server and which in the browser?",
+          "top": [
+            "docs/adr/0005-human-in-the-loop-design.md",
+            "docs/adr/0003-nest-gateway-python-agents.md",
+            "docs/learn/03-concepts/docker-multistage.md"
+          ],
+          "top_score": 0.684,
+          "hit@1": 0.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 0.2,
+          "ndcg@5": 0.38685280723454163,
+          "ms": 2.9735000025539193
+        },
+        {
+          "q": "How does dark mode avoid a flash when the page loads?",
+          "top": [
+            "docs/adr/0006-cancel-budget-recovery.md",
+            "docs/learn/03-concepts/context-window-budgeting.md",
+            "docs/learn/03-concepts/websockets-vs-sse-vs-webrtc.md"
+          ],
+          "top_score": 0.3863,
+          "hit@1": 0.0,
+          "hit@5": 0.0,
+          "recall@5": 0.0,
+          "rr": 0.1111111111111111,
+          "ndcg@5": 0.0,
+          "ms": 2.950300000520656
+        },
+        {
+          "q": "Why push updates over a persistent two-way connection rather than a one-way event stream?",
+          "top": [
+            "docs/adr/0007-live-updates-independent-of-timing.md",
+            "docs/learn/03-concepts/docker-multistage.md",
+            "docs/adr/0005-human-in-the-loop-design.md"
+          ],
+          "top_score": 0.3318,
+          "hit@1": 0.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 0.2,
+          "ndcg@5": 0.38685280723454163,
+          "ms": 2.883000001020264
+        },
+        {
+          "q": "When is peer-to-peer real-time media the right choice?",
+          "top": [
+            "docs/learn/03-concepts/message-brokers-and-delivery-guarantees.md",
+            "docs/learn/03-concepts/websockets-vs-sse-vs-webrtc.md",
+            "docs/learn/03-concepts/langgraph-interrupts-and-checkpoints.md"
+          ],
+          "top_score": 0.4136,
+          "hit@1": 0.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 0.5,
+          "ndcg@5": 0.6309297535714575,
+          "ms": 2.875599999242695
+        },
+        {
+          "q": "Where can I host the database without paying?",
+          "top": [
+            "docs/learn/03-concepts/context-window-budgeting.md",
+            "docs/adr/0005-human-in-the-loop-design.md",
+            "docs/adr/0001-grpc-between-gateway-and-agents.md"
+          ],
+          "top_score": 0.3539,
+          "hit@1": 0.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 0.25,
+          "ndcg@5": 0.43067655807339306,
+          "ms": 3.56879999890225
+        },
+        {
+          "q": "How do I run a model on my own machine with no API key?",
+          "top": [
+            "docs/deploy.md",
+            "docs/positioning.md",
+            "docs/adr/0005-human-in-the-loop-design.md"
+          ],
+          "top_score": 0.529,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 3.071200000704266
+        },
+        {
+          "q": "How do I check that a deployment actually works?",
+          "top": [
+            "docs/learn/03-concepts/langgraph-interrupts-and-checkpoints.md",
+            "docs/learn/03-concepts/message-brokers-and-delivery-guarantees.md",
+            "docs/positioning.md"
+          ],
+          "top_score": 0.3681,
+          "hit@1": 0.0,
+          "hit@5": 0.0,
+          "recall@5": 0.0,
+          "rr": 0.16666666666666666,
+          "ndcg@5": 0.0,
+          "ms": 3.04600000163191
+        },
+        {
+          "q": "Who is this product for, and how does it compare with hosted agent platforms?",
+          "top": [
+            "docs/learn/03-concepts/grpc-and-protobuf.md",
+            "docs/learn/03-concepts/nestjs-modules-providers-di.md",
+            "docs/learn/03-concepts/langgraph-interrupts-and-checkpoints.md"
+          ],
+          "top_score": 0.4685,
+          "hit@1": 0.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 0.2,
+          "ndcg@5": 0.38685280723454163,
+          "ms": 3.1005000018922146
+        },
+        {
+          "q": "What does the product not do yet?",
+          "top": [
+            "docs/learn/03-concepts/grpc-and-protobuf.md",
+            "docs/adr/0007-live-updates-independent-of-timing.md",
+            "docs/adr/0005-human-in-the-loop-design.md"
+          ],
+          "top_score": 0.3989,
+          "hit@1": 0.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 0.2,
+          "ndcg@5": 0.38685280723454163,
+          "ms": 2.9854000022169203
+        },
+        {
+          "q": "How does the frontend learn the backend address at build time versus at run time?",
+          "top": [
+            "docs/adr/0007-live-updates-independent-of-timing.md",
+            "docs/learn/03-concepts/websockets-vs-sse-vs-webrtc.md",
+            "docs/adr/0005-human-in-the-loop-design.md"
+          ],
+          "top_score": 0.3997,
+          "hit@1": 0.0,
+          "hit@5": 0.0,
+          "recall@5": 0.0,
+          "rr": 0.16666666666666666,
+          "ndcg@5": 0.0,
+          "ms": 2.8767999974661507
+        }
+      ]
+    },
+    {
+      "model": "fastembed:BAAI/bge-small-en-v1.5",
+      "dim": 384,
+      "documents": 19,
+      "chunks": 175,
+      "queries": 34,
+      "k": 5,
+      "hit@1": 0.7647,
+      "hit@5": 0.9412,
+      "recall@5": 0.8873,
+      "mrr": 0.8535,
+      "ndcg@5": 0.8273,
+      "ingest_seconds": 30.0,
+      "query_ms_p50": 35.7,
+      "query_ms_max": 53.8,
+      "default_min_score": 0.55,
+      "floor_sweep": [
+        {
+          "floor": 0.437,
+          "unanswerable_rejected": 0.0,
+          "correct_kept": 1.0
+        },
+        {
+          "floor": 0.467,
+          "unanswerable_rejected": 0.167,
+          "correct_kept": 1.0
+        },
+        {
+          "floor": 0.496,
+          "unanswerable_rejected": 0.667,
+          "correct_kept": 1.0
+        },
+        {
+          "floor": 0.526,
+          "unanswerable_rejected": 1.0,
+          "correct_kept": 1.0
+        },
+        {
+          "floor": 0.555,
+          "unanswerable_rejected": 1.0,
+          "correct_kept": 1.0
+        },
+        {
+          "floor": 0.585,
+          "unanswerable_rejected": 1.0,
+          "correct_kept": 1.0
+        },
+        {
+          "floor": 0.614,
+          "unanswerable_rejected": 1.0,
+          "correct_kept": 0.962
+        },
+        {
+          "floor": 0.643,
+          "unanswerable_rejected": 1.0,
+          "correct_kept": 0.923
+        },
+        {
+          "floor": 0.673,
+          "unanswerable_rejected": 1.0,
+          "correct_kept": 0.846
+        },
+        {
+          "floor": 0.702,
+          "unanswerable_rejected": 1.0,
+          "correct_kept": 0.692
+        },
+        {
+          "floor": 0.732,
+          "unanswerable_rejected": 1.0,
+          "correct_kept": 0.462
+        },
+        {
+          "floor": 0.761,
+          "unanswerable_rejected": 1.0,
+          "correct_kept": 0.115
+        },
+        {
+          "floor": 0.791,
+          "unanswerable_rejected": 1.0,
+          "correct_kept": 0.0
+        }
+      ],
+      "top_score_correct_min": 0.611,
+      "top_score_unanswerable_max": 0.5001,
+      "misses": [
+        {
+          "q": "At what point should I move to a log-based streaming platform?",
+          "top": [
+            "docs/learn/03-concepts/websockets-vs-sse-vs-webrtc.md",
+            "docs/adr/0007-live-updates-independent-of-timing.md",
+            "docs/positioning.md"
+          ]
+        },
+        {
+          "q": "How are services wired together in the gateway framework, for someone used to FastAPI?",
+          "top": [
+            "docs/adr/0001-grpc-between-gateway-and-agents.md",
+            "docs/deploy.md",
+            "docs/learn/03-concepts/nextjs-app-router.md"
+          ]
+        }
+      ],
+      "per_query": [
+        {
+          "q": "Why did we pick a binary RPC protocol instead of JSON over HTTP for calls between services?",
+          "top": [
+            "docs/learn/03-concepts/grpc-and-protobuf.md",
+            "docs/adr/0001-grpc-between-gateway-and-agents.md",
+            "docs/learn/03-concepts/websockets-vs-sse-vs-webrtc.md"
+          ],
+          "top_score": 0.7403,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 53.79439999887836
+        },
+        {
+          "q": "How does the TypeScript service call the Python one without a code generation step?",
+          "top": [
+            "docs/learn/03-concepts/grpc-and-protobuf.md",
+            "docs/learn/03-concepts/nestjs-modules-providers-di.md",
+            "docs/adr/0003-nest-gateway-python-agents.md"
+          ],
+          "top_score": 0.6744,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 0.8772153153380493,
+          "ms": 37.00799999933224
+        },
+        {
+          "q": "Which message queue is used out of the box, and can it be swapped for another?",
+          "top": [
+            "docs/learn/03-concepts/message-brokers-and-delivery-guarantees.md",
+            "docs/adr/0002-rabbitmq-default-kafka-optional.md",
+            "docs/adr/0007-live-updates-independent-of-timing.md"
+          ],
+          "top_score": 0.7294,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 42.52749999795924
+        },
+        {
+          "q": "At what point should I move to a log-based streaming platform?",
+          "top": [
+            "docs/learn/03-concepts/websockets-vs-sse-vs-webrtc.md",
+            "docs/adr/0007-live-updates-independent-of-timing.md",
+            "docs/positioning.md"
+          ],
+          "top_score": 0.7018,
+          "hit@1": 0.0,
+          "hit@5": 0.0,
+          "recall@5": 0.0,
+          "rr": 0.125,
+          "ndcg@5": 0.0,
+          "ms": 35.03670000282
+        },
+        {
+          "q": "Can the same event arrive twice, and what stops it being stored twice?",
+          "top": [
+            "docs/learn/03-concepts/message-brokers-and-delivery-guarantees.md",
+            "docs/learn/03-concepts/langgraph-interrupts-and-checkpoints.md",
+            "docs/learn/03-concepts/websockets-vs-sse-vs-webrtc.md"
+          ],
+          "top_score": 0.709,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 0.5,
+          "rr": 1.0,
+          "ndcg@5": 0.6131471927654584,
+          "ms": 35.65439999874798
+        },
+        {
+          "q": "Why are the API layer and the agents written in two different programming languages?",
+          "top": [
+            "docs/adr/0003-nest-gateway-python-agents.md",
+            "docs/learn/03-concepts/grpc-and-protobuf.md",
+            "docs/adr/0001-grpc-between-gateway-and-agents.md"
+          ],
+          "top_score": 0.7326,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 45.89819999819156
+        },
+        {
+          "q": "Where is the state of a paused run kept so it can continue later?",
+          "top": [
+            "docs/adr/0006-cancel-budget-recovery.md",
+            "docs/learn/03-concepts/langgraph-interrupts-and-checkpoints.md",
+            "docs/adr/0007-live-updates-independent-of-timing.md"
+          ],
+          "top_score": 0.7833,
+          "hit@1": 0.0,
+          "hit@5": 1.0,
+          "recall@5": 0.6666666666666666,
+          "rr": 0.5,
+          "ndcg@5": 0.49818925746641285,
+          "ms": 35.0464999974065
+        },
+        {
+          "q": "Why not start with a dedicated vector database?",
+          "top": [
+            "docs/adr/0004-postgres-checkpoints-and-pgvector-first.md",
+            "docs/learn/03-concepts/pgvector-and-hnsw.md",
+            "docs/deploy.md"
+          ],
+          "top_score": 0.7491,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 41.32400000162306
+        },
+        {
+          "q": "How does a person sign off on or turn down what an agent produced?",
+          "top": [
+            "docs/adr/0005-human-in-the-loop-design.md",
+            "docs/learn/03-concepts/message-brokers-and-delivery-guarantees.md",
+            "docs/deploy.md"
+          ],
+          "top_score": 0.611,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 0.8772153153380493,
+          "ms": 33.79849999691942
+        },
+        {
+          "q": "What happens to a run that is waiting on a human if the Python process dies and comes back?",
+          "top": [
+            "docs/adr/0005-human-in-the-loop-design.md",
+            "docs/learn/03-concepts/langgraph-interrupts-and-checkpoints.md",
+            "docs/adr/0006-cancel-budget-recovery.md"
+          ],
+          "top_score": 0.7117,
+          "hit@1": 0.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 0.5,
+          "ndcg@5": 0.6934264036172708,
+          "ms": 32.80530000120052
+        },
+        {
+          "q": "How do I stop an agent that is in the middle of calling the model?",
+          "top": [
+            "docs/adr/0005-human-in-the-loop-design.md",
+            "docs/learn/03-concepts/langgraph-interrupts-and-checkpoints.md",
+            "docs/positioning.md"
+          ],
+          "top_score": 0.6761,
+          "hit@1": 0.0,
+          "hit@5": 1.0,
+          "recall@5": 0.5,
+          "rr": 0.5,
+          "ndcg@5": 0.38685280723454163,
+          "ms": 30.820100000710227
+        },
+        {
+          "q": "How is the spend of a single run capped?",
+          "top": [
+            "docs/adr/0006-cancel-budget-recovery.md",
+            "docs/learn/03-concepts/context-window-budgeting.md",
+            "docs/learn/03-concepts/langgraph-interrupts-and-checkpoints.md"
+          ],
+          "top_score": 0.7043,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 30.089899999438785
+        },
+        {
+          "q": "Why did runs look stuck in the UI after they had already finished?",
+          "top": [
+            "docs/adr/0007-live-updates-independent-of-timing.md",
+            "docs/adr/0006-cancel-budget-recovery.md",
+            "docs/learn/03-concepts/langgraph-interrupts-and-checkpoints.md"
+          ],
+          "top_score": 0.7114,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 34.36239999791724
+        },
+        {
+          "q": "What does a service do if the broker is not up yet when it boots?",
+          "top": [
+            "docs/adr/0007-live-updates-independent-of-timing.md",
+            "docs/learn/03-concepts/message-brokers-and-delivery-guarantees.md",
+            "docs/deploy.md"
+          ],
+          "top_score": 0.7349,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 37.933499999780906
+        },
+        {
+          "q": "How are long conversations kept within the model's input size?",
+          "top": [
+            "docs/learn/03-concepts/context-window-budgeting.md",
+            "docs/adr/0005-human-in-the-loop-design.md",
+            "docs/adr/0004-postgres-checkpoints-and-pgvector-first.md"
+          ],
+          "top_score": 0.7544,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 36.02289999980712
+        },
+        {
+          "q": "How is the length of a prompt measured before it is sent?",
+          "top": [
+            "docs/learn/03-concepts/context-window-budgeting.md",
+            "docs/learn/03-concepts/grpc-and-protobuf.md",
+            "docs/adr/0005-human-in-the-loop-design.md"
+          ],
+          "top_score": 0.7036,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 34.70469999956549
+        },
+        {
+          "q": "How do I keep the container image small?",
+          "top": [
+            "docs/positioning.md",
+            "docs/learn/03-concepts/docker-multistage.md",
+            "docs/deploy.md"
+          ],
+          "top_score": 0.6033,
+          "hit@1": 0.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 0.5,
+          "ndcg@5": 0.6309297535714575,
+          "ms": 32.91250000256696
+        },
+        {
+          "q": "Why does the process inside the container not run as the superuser?",
+          "top": [
+            "docs/learn/03-concepts/docker-multistage.md",
+            "docs/learn/03-concepts/grpc-and-protobuf.md",
+            "docs/adr/0007-live-updates-independent-of-timing.md"
+          ],
+          "top_score": 0.6602,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 32.39609999945969
+        },
+        {
+          "q": "Which approximate nearest neighbour index is used, and why not the clustering-based one?",
+          "top": [
+            "docs/learn/03-concepts/pgvector-and-hnsw.md",
+            "docs/learn/03-concepts/context-window-budgeting.md",
+            "docs/positioning.md"
+          ],
+          "top_score": 0.7669,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 0.8772153153380493,
+          "ms": 40.489299997716444
+        },
+        {
+          "q": "Which SQL operator measures the angle between two embeddings?",
+          "top": [
+            "docs/learn/03-concepts/pgvector-and-hnsw.md",
+            "docs/adr/0004-postgres-checkpoints-and-pgvector-first.md",
+            "docs/positioning.md"
+          ],
+          "top_score": 0.7908,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 37.95239999817568
+        },
+        {
+          "q": "How do I define a table and roll out schema changes in the gateway?",
+          "top": [
+            "docs/learn/03-concepts/prisma.md",
+            "docs/deploy.md",
+            "docs/adr/0006-cancel-budget-recovery.md"
+          ],
+          "top_score": 0.6976,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 40.887800001655705
+        },
+        {
+          "q": "How can I unit test the gateway without a real database?",
+          "top": [
+            "docs/learn/03-concepts/prisma.md",
+            "docs/adr/0006-cancel-budget-recovery.md",
+            "docs/deploy.md"
+          ],
+          "top_score": 0.7331,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 0.5,
+          "rr": 1.0,
+          "ndcg@5": 0.6131471927654584,
+          "ms": 38.047800000640564
+        },
+        {
+          "q": "How are services wired together in the gateway framework, for someone used to FastAPI?",
+          "top": [
+            "docs/adr/0001-grpc-between-gateway-and-agents.md",
+            "docs/deploy.md",
+            "docs/learn/03-concepts/nextjs-app-router.md"
+          ],
+          "top_score": 0.7004,
+          "hit@1": 0.0,
+          "hit@5": 0.0,
+          "recall@5": 0.0,
+          "rr": 0.14285714285714285,
+          "ndcg@5": 0.0,
+          "ms": 36.94739999991725
+        },
+        {
+          "q": "How is an incoming request body checked before the handler runs?",
+          "top": [
+            "docs/learn/03-concepts/nextjs-app-router.md",
+            "docs/learn/03-concepts/grpc-and-protobuf.md",
+            "docs/learn/03-concepts/websockets-vs-sse-vs-webrtc.md"
+          ],
+          "top_score": 0.6991,
+          "hit@1": 0.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 0.25,
+          "ndcg@5": 0.43067655807339306,
+          "ms": 31.812100001843646
+        },
+        {
+          "q": "Which parts of the UI render on the server and which in the browser?",
+          "top": [
+            "docs/learn/03-concepts/nextjs-app-router.md",
+            "docs/deploy.md",
+            "docs/positioning.md"
+          ],
+          "top_score": 0.7388,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 38.88829999777954
+        },
+        {
+          "q": "How does dark mode avoid a flash when the page loads?",
+          "top": [
+            "docs/learn/03-concepts/nextjs-app-router.md",
+            "docs/positioning.md",
+            "docs/deploy.md"
+          ],
+          "top_score": 0.6191,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 31.734700001834426
+        },
+        {
+          "q": "Why push updates over a persistent two-way connection rather than a one-way event stream?",
+          "top": [
+            "docs/learn/03-concepts/websockets-vs-sse-vs-webrtc.md",
+            "docs/adr/0007-live-updates-independent-of-timing.md",
+            "docs/learn/03-concepts/langgraph-interrupts-and-checkpoints.md"
+          ],
+          "top_score": 0.7433,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 35.64080000069225
+        },
+        {
+          "q": "When is peer-to-peer real-time media the right choice?",
+          "top": [
+            "docs/learn/03-concepts/websockets-vs-sse-vs-webrtc.md",
+            "docs/adr/0004-postgres-checkpoints-and-pgvector-first.md",
+            "docs/adr/0001-grpc-between-gateway-and-agents.md"
+          ],
+          "top_score": 0.6822,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 39.828299999498995
+        },
+        {
+          "q": "Where can I host the database without paying?",
+          "top": [
+            "docs/deploy.md",
+            "docs/learn/03-concepts/prisma.md",
+            "docs/adr/0004-postgres-checkpoints-and-pgvector-first.md"
+          ],
+          "top_score": 0.6618,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 31.856000001425855
+        },
+        {
+          "q": "How do I run a model on my own machine with no API key?",
+          "top": [
+            "docs/deploy.md",
+            "docs/adr/0003-nest-gateway-python-agents.md",
+            "docs/learn/03-concepts/prisma.md"
+          ],
+          "top_score": 0.6834,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 35.61479999916628
+        },
+        {
+          "q": "How do I check that a deployment actually works?",
+          "top": [
+            "docs/deploy.md",
+            "docs/adr/0007-live-updates-independent-of-timing.md",
+            "docs/learn/03-concepts/grpc-and-protobuf.md"
+          ],
+          "top_score": 0.7605,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 28.542100000777282
+        },
+        {
+          "q": "Who is this product for, and how does it compare with hosted agent platforms?",
+          "top": [
+            "docs/positioning.md",
+            "docs/adr/0003-nest-gateway-python-agents.md",
+            "docs/adr/0001-grpc-between-gateway-and-agents.md"
+          ],
+          "top_score": 0.7815,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 28.281899998546578
+        },
+        {
+          "q": "What does the product not do yet?",
+          "top": [
+            "docs/learn/03-concepts/nextjs-app-router.md",
+            "docs/positioning.md",
+            "docs/adr/0005-human-in-the-loop-design.md"
+          ],
+          "top_score": 0.5751,
+          "hit@1": 0.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 0.5,
+          "ndcg@5": 0.6309297535714575,
+          "ms": 37.665500000002794
+        },
+        {
+          "q": "How does the frontend learn the backend address at build time versus at run time?",
+          "top": [
+            "docs/learn/03-concepts/docker-multistage.md",
+            "docs/learn/03-concepts/nextjs-app-router.md",
+            "docs/positioning.md"
+          ],
+          "top_score": 0.7072,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 42.9074000021501
+        }
+      ]
+    },
+    {
+      "model": "gemini:gemini-embedding-001:768",
+      "dim": 768,
+      "documents": 19,
+      "chunks": 175,
+      "queries": 34,
+      "k": 5,
+      "hit@1": 0.9412,
+      "hit@5": 1.0,
+      "recall@5": 0.9755,
+      "mrr": 0.9706,
+      "ndcg@5": 0.9449,
+      "ingest_seconds": 121.17,
+      "query_ms_p50": 406.2,
+      "query_ms_max": 560.2,
+      "default_min_score": 0.55,
+      "floor_sweep": [
+        {
+          "floor": 0.398,
+          "unanswerable_rejected": 0.0,
+          "correct_kept": 1.0
+        },
+        {
+          "floor": 0.428,
+          "unanswerable_rejected": 0.333,
+          "correct_kept": 1.0
+        },
+        {
+          "floor": 0.459,
+          "unanswerable_rejected": 0.667,
+          "correct_kept": 1.0
+        },
+        {
+          "floor": 0.489,
+          "unanswerable_rejected": 1.0,
+          "correct_kept": 1.0
+        },
+        {
+          "floor": 0.519,
+          "unanswerable_rejected": 1.0,
+          "correct_kept": 1.0
+        },
+        {
+          "floor": 0.549,
+          "unanswerable_rejected": 1.0,
+          "correct_kept": 1.0
+        },
+        {
+          "floor": 0.579,
+          "unanswerable_rejected": 1.0,
+          "correct_kept": 1.0
+        },
+        {
+          "floor": 0.61,
+          "unanswerable_rejected": 1.0,
+          "correct_kept": 0.938
+        },
+        {
+          "floor": 0.64,
+          "unanswerable_rejected": 1.0,
+          "correct_kept": 0.906
+        },
+        {
+          "floor": 0.67,
+          "unanswerable_rejected": 1.0,
+          "correct_kept": 0.625
+        },
+        {
+          "floor": 0.7,
+          "unanswerable_rejected": 1.0,
+          "correct_kept": 0.438
+        },
+        {
+          "floor": 0.73,
+          "unanswerable_rejected": 1.0,
+          "correct_kept": 0.281
+        },
+        {
+          "floor": 0.76,
+          "unanswerable_rejected": 1.0,
+          "correct_kept": 0.031
+        }
+      ],
+      "top_score_correct_min": 0.5938,
+      "top_score_unanswerable_max": 0.4662,
+      "misses": [],
+      "per_query": [
+        {
+          "q": "Why did we pick a binary RPC protocol instead of JSON over HTTP for calls between services?",
+          "top": [
+            "docs/learn/03-concepts/grpc-and-protobuf.md",
+            "docs/adr/0001-grpc-between-gateway-and-agents.md",
+            "docs/adr/0002-rabbitmq-default-kafka-optional.md"
+          ],
+          "top_score": 0.7355,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 395.15339999707066
+        },
+        {
+          "q": "How does the TypeScript service call the Python one without a code generation step?",
+          "top": [
+            "docs/adr/0003-nest-gateway-python-agents.md",
+            "docs/learn/03-concepts/grpc-and-protobuf.md",
+            "docs/adr/0001-grpc-between-gateway-and-agents.md"
+          ],
+          "top_score": 0.7002,
+          "hit@1": 0.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 0.5,
+          "ndcg@5": 0.6934264036172708,
+          "ms": 550.6189999978233
+        },
+        {
+          "q": "Which message queue is used out of the box, and can it be swapped for another?",
+          "top": [
+            "docs/learn/03-concepts/message-brokers-and-delivery-guarantees.md",
+            "docs/adr/0002-rabbitmq-default-kafka-optional.md",
+            "docs/deploy.md"
+          ],
+          "top_score": 0.6589,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 417.3627000018314
+        },
+        {
+          "q": "At what point should I move to a log-based streaming platform?",
+          "top": [
+            "docs/adr/0002-rabbitmq-default-kafka-optional.md",
+            "docs/adr/0001-grpc-between-gateway-and-agents.md",
+            "docs/adr/0007-live-updates-independent-of-timing.md"
+          ],
+          "top_score": 0.6569,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 0.8503449055347546,
+          "ms": 373.00519999917015
+        },
+        {
+          "q": "Can the same event arrive twice, and what stops it being stored twice?",
+          "top": [
+            "docs/learn/03-concepts/message-brokers-and-delivery-guarantees.md",
+            "docs/adr/0006-cancel-budget-recovery.md",
+            "docs/adr/0002-rabbitmq-default-kafka-optional.md"
+          ],
+          "top_score": 0.6681,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 0.9197207891481876,
+          "ms": 536.3370000013674
+        },
+        {
+          "q": "Why are the API layer and the agents written in two different programming languages?",
+          "top": [
+            "docs/adr/0003-nest-gateway-python-agents.md",
+            "docs/adr/0001-grpc-between-gateway-and-agents.md",
+            "docs/learn/03-concepts/context-window-budgeting.md"
+          ],
+          "top_score": 0.7439,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 381.7519000003813
+        },
+        {
+          "q": "Where is the state of a paused run kept so it can continue later?",
+          "top": [
+            "docs/learn/03-concepts/langgraph-interrupts-and-checkpoints.md",
+            "docs/adr/0006-cancel-budget-recovery.md",
+            "docs/adr/0005-human-in-the-loop-design.md"
+          ],
+          "top_score": 0.7165,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 0.6666666666666666,
+          "rr": 1.0,
+          "ndcg@5": 0.7039180890341347,
+          "ms": 530.031099999178
+        },
+        {
+          "q": "Why not start with a dedicated vector database?",
+          "top": [
+            "docs/adr/0004-postgres-checkpoints-and-pgvector-first.md",
+            "docs/learn/03-concepts/pgvector-and-hnsw.md",
+            "docs/deploy.md"
+          ],
+          "top_score": 0.7447,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 440.6000999988464
+        },
+        {
+          "q": "How does a person sign off on or turn down what an agent produced?",
+          "top": [
+            "docs/adr/0005-human-in-the-loop-design.md",
+            "docs/learn/03-concepts/context-window-budgeting.md",
+            "docs/positioning.md"
+          ],
+          "top_score": 0.5938,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 0.8772153153380493,
+          "ms": 442.8264999987732
+        },
+        {
+          "q": "What happens to a run that is waiting on a human if the Python process dies and comes back?",
+          "top": [
+            "docs/learn/03-concepts/langgraph-interrupts-and-checkpoints.md",
+            "docs/adr/0005-human-in-the-loop-design.md",
+            "docs/adr/0006-cancel-budget-recovery.md"
+          ],
+          "top_score": 0.7059,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 0.9197207891481876,
+          "ms": 406.1887999996543
+        },
+        {
+          "q": "How do I stop an agent that is in the middle of calling the model?",
+          "top": [
+            "docs/learn/03-concepts/langgraph-interrupts-and-checkpoints.md",
+            "docs/adr/0005-human-in-the-loop-design.md",
+            "docs/adr/0006-cancel-budget-recovery.md"
+          ],
+          "top_score": 0.6787,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 0.9197207891481876,
+          "ms": 410.9404999981052
+        },
+        {
+          "q": "How is the spend of a single run capped?",
+          "top": [
+            "docs/adr/0006-cancel-budget-recovery.md",
+            "docs/learn/03-concepts/langgraph-interrupts-and-checkpoints.md",
+            "docs/learn/03-concepts/context-window-budgeting.md"
+          ],
+          "top_score": 0.6608,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 389.9941999989096
+        },
+        {
+          "q": "Why did runs look stuck in the UI after they had already finished?",
+          "top": [
+            "docs/adr/0007-live-updates-independent-of-timing.md",
+            "docs/learn/03-concepts/websockets-vs-sse-vs-webrtc.md",
+            "docs/learn/03-concepts/langgraph-interrupts-and-checkpoints.md"
+          ],
+          "top_score": 0.7395,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 389.26639999772306
+        },
+        {
+          "q": "What does a service do if the broker is not up yet when it boots?",
+          "top": [
+            "docs/learn/03-concepts/message-brokers-and-delivery-guarantees.md",
+            "docs/adr/0007-live-updates-independent-of-timing.md",
+            "docs/learn/03-concepts/docker-multistage.md"
+          ],
+          "top_score": 0.7605,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 387.64179999998305
+        },
+        {
+          "q": "How are long conversations kept within the model's input size?",
+          "top": [
+            "docs/learn/03-concepts/context-window-budgeting.md",
+            "docs/adr/0004-postgres-checkpoints-and-pgvector-first.md",
+            "docs/learn/03-concepts/langgraph-interrupts-and-checkpoints.md"
+          ],
+          "top_score": 0.7523,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 545.5494999987422
+        },
+        {
+          "q": "How is the length of a prompt measured before it is sent?",
+          "top": [
+            "docs/learn/03-concepts/context-window-budgeting.md",
+            "docs/learn/03-concepts/langgraph-interrupts-and-checkpoints.md",
+            "docs/adr/0001-grpc-between-gateway-and-agents.md"
+          ],
+          "top_score": 0.6668,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 413.0096000008052
+        },
+        {
+          "q": "How do I keep the container image small?",
+          "top": [
+            "docs/learn/03-concepts/docker-multistage.md",
+            "docs/learn/03-concepts/nextjs-app-router.md",
+            "docs/deploy.md"
+          ],
+          "top_score": 0.6767,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 507.597200001328
+        },
+        {
+          "q": "Why does the process inside the container not run as the superuser?",
+          "top": [
+            "docs/learn/03-concepts/docker-multistage.md",
+            "docs/deploy.md",
+            "docs/learn/03-concepts/prisma.md"
+          ],
+          "top_score": 0.6022,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 389.7907999999006
+        },
+        {
+          "q": "Which approximate nearest neighbour index is used, and why not the clustering-based one?",
+          "top": [
+            "docs/learn/03-concepts/pgvector-and-hnsw.md",
+            "docs/adr/0004-postgres-checkpoints-and-pgvector-first.md",
+            "docs/learn/03-concepts/context-window-budgeting.md"
+          ],
+          "top_score": 0.7034,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 376.0995000011462
+        },
+        {
+          "q": "Which SQL operator measures the angle between two embeddings?",
+          "top": [
+            "docs/learn/03-concepts/pgvector-and-hnsw.md",
+            "docs/adr/0004-postgres-checkpoints-and-pgvector-first.md",
+            "docs/deploy.md"
+          ],
+          "top_score": 0.7411,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 560.174400001415
+        },
+        {
+          "q": "How do I define a table and roll out schema changes in the gateway?",
+          "top": [
+            "docs/learn/03-concepts/prisma.md",
+            "docs/deploy.md",
+            "docs/learn/03-concepts/pgvector-and-hnsw.md"
+          ],
+          "top_score": 0.6553,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 371.8960000005609
+        },
+        {
+          "q": "How can I unit test the gateway without a real database?",
+          "top": [
+            "docs/learn/03-concepts/prisma.md",
+            "docs/adr/0007-live-updates-independent-of-timing.md",
+            "docs/learn/03-concepts/message-brokers-and-delivery-guarantees.md"
+          ],
+          "top_score": 0.6709,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 0.5,
+          "rr": 1.0,
+          "ndcg@5": 0.6131471927654584,
+          "ms": 410.0012000017159
+        },
+        {
+          "q": "How are services wired together in the gateway framework, for someone used to FastAPI?",
+          "top": [
+            "docs/learn/03-concepts/nestjs-modules-providers-di.md",
+            "docs/adr/0001-grpc-between-gateway-and-agents.md",
+            "docs/learn/03-concepts/grpc-and-protobuf.md"
+          ],
+          "top_score": 0.723,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 394.2124999994121
+        },
+        {
+          "q": "How is an incoming request body checked before the handler runs?",
+          "top": [
+            "docs/learn/03-concepts/nestjs-modules-providers-di.md",
+            "docs/learn/03-concepts/context-window-budgeting.md",
+            "docs/adr/0006-cancel-budget-recovery.md"
+          ],
+          "top_score": 0.6438,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 385.52830000116955
+        },
+        {
+          "q": "Which parts of the UI render on the server and which in the browser?",
+          "top": [
+            "docs/learn/03-concepts/nextjs-app-router.md",
+            "docs/learn/03-concepts/websockets-vs-sse-vs-webrtc.md",
+            "docs/adr/0007-live-updates-independent-of-timing.md"
+          ],
+          "top_score": 0.6673,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 384.8324999999022
+        },
+        {
+          "q": "How does dark mode avoid a flash when the page loads?",
+          "top": [
+            "docs/learn/03-concepts/nextjs-app-router.md",
+            "docs/learn/03-concepts/websockets-vs-sse-vs-webrtc.md",
+            "docs/adr/0007-live-updates-independent-of-timing.md"
+          ],
+          "top_score": 0.6926,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 364.6318999999494
+        },
+        {
+          "q": "Why push updates over a persistent two-way connection rather than a one-way event stream?",
+          "top": [
+            "docs/adr/0001-grpc-between-gateway-and-agents.md",
+            "docs/learn/03-concepts/websockets-vs-sse-vs-webrtc.md",
+            "docs/learn/03-concepts/grpc-and-protobuf.md"
+          ],
+          "top_score": 0.6979,
+          "hit@1": 0.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 0.5,
+          "ndcg@5": 0.6309297535714575,
+          "ms": 542.3903000009886
+        },
+        {
+          "q": "When is peer-to-peer real-time media the right choice?",
+          "top": [
+            "docs/learn/03-concepts/websockets-vs-sse-vs-webrtc.md",
+            "docs/learn/03-concepts/grpc-and-protobuf.md",
+            "docs/adr/0001-grpc-between-gateway-and-agents.md"
+          ],
+          "top_score": 0.751,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 383.6310000006051
+        },
+        {
+          "q": "Where can I host the database without paying?",
+          "top": [
+            "docs/deploy.md",
+            "docs/adr/0004-postgres-checkpoints-and-pgvector-first.md",
+            "docs/positioning.md"
+          ],
+          "top_score": 0.622,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 528.1180000019958
+        },
+        {
+          "q": "How do I run a model on my own machine with no API key?",
+          "top": [
+            "docs/deploy.md",
+            "docs/positioning.md",
+            "docs/learn/03-concepts/pgvector-and-hnsw.md"
+          ],
+          "top_score": 0.6451,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 383.6884000011196
+        },
+        {
+          "q": "How do I check that a deployment actually works?",
+          "top": [
+            "docs/deploy.md",
+            "docs/adr/0007-live-updates-independent-of-timing.md",
+            "docs/learn/03-concepts/message-brokers-and-delivery-guarantees.md"
+          ],
+          "top_score": 0.72,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 380.32880000173463
+        },
+        {
+          "q": "Who is this product for, and how does it compare with hosted agent platforms?",
+          "top": [
+            "docs/positioning.md",
+            "docs/adr/0003-nest-gateway-python-agents.md",
+            "docs/learn/03-concepts/context-window-budgeting.md"
+          ],
+          "top_score": 0.7527,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 491.3175000001502
+        },
+        {
+          "q": "What does the product not do yet?",
+          "top": [
+            "docs/positioning.md",
+            "docs/learn/03-concepts/context-window-budgeting.md",
+            "docs/adr/0005-human-in-the-loop-design.md"
+          ],
+          "top_score": 0.6832,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 400.37069999743835
+        },
+        {
+          "q": "How does the frontend learn the backend address at build time versus at run time?",
+          "top": [
+            "docs/learn/03-concepts/nextjs-app-router.md",
+            "docs/learn/03-concepts/docker-multistage.md",
+            "docs/adr/0007-live-updates-independent-of-timing.md"
+          ],
+          "top_score": 0.6739,
+          "hit@1": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "rr": 1.0,
+          "ndcg@5": 1.0,
+          "ms": 476.2715000033495
+        }
+      ]
+    }
+  ]
+}

@@ -30,7 +30,7 @@ flowchart LR
    `cd apps/gateway && DATABASE_URL=... npx prisma migrate deploy`
 
 Both the gateway and the runtime use the same `DATABASE_URL`. The runtime creates its own
-tables (`checkpoints*`, `agent_memories`) on first start.
+tables (`checkpoints*`, one `kb_*` vector table per embedding model, `agent_notes`) on first start.
 
 ## 2. RabbitMQ: CloudAMQP "Little Lemur"
 
@@ -54,6 +54,7 @@ connection each.
 | `LLM_MODEL` | a model id your key can use: Groq `openai/gpt-oss-20b`, Gemini `gemini-3.5-flash`. List them with `GET /openai/v1/models` (Groq) or `/v1beta/openai/models` (Gemini); older ids return 404 |
 | `GROQ_API_KEY` / `GEMINI_API_KEY` | your key (only when `DEMO_MODE=0`) |
 | `RUN_MAX_TOTAL_TOKENS` | optional default token cap per run; `0` = unlimited |
+| `EMBEDDINGS_PROVIDER` | `fastembed` (local model baked into the image; the runtime then uses about 335 MB, inside the 512 MB free instance) or `gemini` (uses `GEMINI_API_KEY`, less memory, 100 texts a minute). Ignored when `DEMO_MODE=1` |
 | `DATABASE_URL` | Neon connection string |
 | `BUS_URL` | CloudAMQP URL |
 | `AGENT_RUNTIME_GRPC_PORT` | `50051` |

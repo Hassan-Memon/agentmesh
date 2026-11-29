@@ -1,6 +1,6 @@
 # ADR-0004: Postgres for checkpoints and pgvector for semantic memory first; dedicated vector DB later
 
-- Status: accepted
+- Status: accepted; table layout amended by ADR-0009 (one `kb_*` table per embedding model)
 - Date: 2026-11-09
 - Deciders: Hassan Memon
 

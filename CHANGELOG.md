@@ -7,6 +7,52 @@ All notable changes to AgentMesh are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Tool-using `engineer` agent.** A bounded think/act loop over typed tools: `knowledge_search`
+  (read-only, retried), `calculator` (deterministic `ast` interpreter, no `eval`) and
+  `record_note` (writes; needs human approval; applied exactly once through an idempotency
+  key and `ON CONFLICT DO NOTHING`). New `TOOL_CALL` and `TOOL_RESULT` events, a tool log in
+  the run output, tool arguments on the approval card, and `GET /tools`. (ADR-0008)
+- **Real embeddings at zero cost.** `EMBEDDINGS_PROVIDER=fastembed` runs
+  `BAAI/bge-small-en-v1.5` locally with ONNX (no key, no rate limit; baked into the runtime
+  image). `gemini` uses `gemini-embedding-001` on the free tier, paced to its 100 texts per
+  minute quota. One pgvector table per embedding model.
+- **Real ingestion and a knowledge API.** Markdown-aware chunking with overlap, title and
+  heading stored with every chunk, provenance on every hit, and idempotent ingestion per
+  source (`inserted`, `replaced`, `unchanged`). `POST /knowledge/documents`,
+  `POST /knowledge/search`, `GET /knowledge/stats`; gRPC `IngestDocument`, `SearchKnowledge`,
+  `GetKnowledgeStats`, `ListTools`. `infra/ingest_docs.py` ingests `docs/` over the API. A
+  Knowledge page in the dashboard shows scores against the relevance floor.
+- **Measured relevance.** A golden set of 34 questions over 19 documents and an evaluation
+  harness reporting hit@1, hit@5, recall@5, MRR and nDCG@5 per embedding model, plus a
+  relevance floor calibrated on off-topic questions. Local model: hit@5 0.941, MRR 0.854
+  (hash baseline 0.676 and 0.423; Gemini 1.000 and 0.971). Report in
+  `docs/evals/retrieval-report.md`; `tests/test_evals.py` gates CI on the baseline. (ADR-0009)
+- **Fixed limits.** Run input (8,000 characters, was 20,000), document size, chunks per
+  document and in total, query length, result count, tool rounds, tool calls per round, tool
+  output size, tool timeout and embedding calls per minute. Requests over a limit are refused
+  with the number in the message before any work is done.
+- 56 more runtime tests (95 in total) and 8 more gateway tests (31 in total). `infra/smoke.sh`
+  gained four scenarios: knowledge API, tools with restart recovery and an exactly-one-note
+  check in Postgres, tools with cancellation, tools with a token budget.
+
+### Changed
+- Semantic memory uses a connection pool instead of one connection, and embedding runs in a
+  worker thread, so a long ingest no longer stalls other runs' event streams.
+- The researcher agent goes through the same knowledge service as the tools, so it gets the
+  relevance floor: an off-topic question now reaches the model with no context instead of
+  four unrelated passages.
+- Seed documents are ingested through the public ingestion path with `seed://` sources. The
+  old `agent_memories` table is no longer read and can be dropped.
+
+### Fixed
+- Tool calling on Gemini failed on the second model call with a bare HTTP 400. Gemini's thinking
+  models require each tool call's `thought_signature` to be sent back, and `langchain-openai`
+  drops it. The Gemini adapter now round-trips it (stored on the message, so it also survives a
+  restart). Found by running the 8-scenario smoke test on the second model. (ADR-0008)
+- `docker compose build` sent the local `node_modules` and `.venv` folders (700+ MB) as build
+  context because the repo root had no `.dockerignore`. Now under 1 MB.
+
+### Added (earlier in this release)
 - **Recovery after a runtime restart.** The runtime's in-memory run store is now a cache: on a
   miss, `ResumeRun` and `GetRun` rebuild the run from the LangGraph checkpoint (agent name,
   metadata and token cap are stored in graph state). The gateway passes `last_seq` on resume so

@@ -40,9 +40,14 @@ Close with what breaks first at 10x (lesson 02).
 
 ## Numbers to quote
 
-- 39 offline runtime tests in under 10 s; 12 bus tests; 23 gateway Jest tests with mocked
-  gRPC and Prisma; `infra/smoke.sh` against the real stack with the stub, Groq and Gemini.
-- 5 RPCs, 11 event types, 7 run statuses.
+- 95 offline runtime tests in about 5 s; 12 bus tests; 31 gateway Jest tests with mocked
+  gRPC and Prisma; `infra/smoke.sh` runs 8 scenarios against the real stack.
+- 9 RPCs, 13 event types, 7 run statuses, 4 agents, 3 tools (one of them writes).
+- Retrieval on this repo's docs, 34 paraphrased questions: hit@5 0.68 for the hash baseline,
+  0.94 for the local `bge-small-en-v1.5`, 1.00 for Gemini; MRR 0.42, 0.85, 0.97.
+- Relevance floor 0.55 for the local model: rejects all six off-topic questions, keeps every
+  correct answer.
+- Re-ingesting 38 unchanged documents takes about a second, because nothing is re-embedded.
 - A researcher run emits 7 events; a reviewer run emits 12 (6 before the pause, 6 after).
 - Context budget 6000 tokens by default, tiktoken with a chars/4 fallback.
 - At-least-once delivery, deduplicated by per-run `seq`; event log upserts on `(runId, seq)`.
@@ -102,8 +107,26 @@ and a runtime that started a few seconds before RabbitMQ stayed on an in-process
 so the dashboard froze at "Running" while the run had finished. The lesson: an end-to-end
 smoke test against the real topology is worth more than another unit test (ADR-0007).
 
-**11. What would you do with more time?** A typed tool layer with an effect-id ledger so a
-native action replayed after a crash is a no-op; a lead agent that delegates to specialists with
-private contexts and shared revisioned state; dollar budgets from a per-model pricing table;
-logical model roles with pinned versions and fallback chains; a golden-task evaluation suite;
-generated TypeScript types from the proto; token streaming to the dashboard.
+**11. How do you stop a tool from running twice?** Every tool that writes gets an idempotency
+key, a hash of run id, tool name and canonical arguments. `record_note` inserts with
+`ON CONFLICT (idempotency_key) DO NOTHING`, so the effect and the record that it happened are
+one row: there is no window between them for a crash to fall into. A retry, a node replayed
+after an interrupt, or a resume after a restart all compute the same key and get the existing
+row back marked `deduplicated`. Approval sits before any tool executes, because LangGraph
+replays an interrupted node from its first line; nothing above the `interrupt()` may have an
+effect. The smoke test restarts the runtime while a write waits for approval, then counts the
+rows in Postgres: exactly one (ADR-0008).
+
+**12. How do you know retrieval is any good?** I measured it. A golden set of 34 questions over
+19 docs, written in different words from the docs so shared words are not enough. hit@5 is 0.94
+for the local model against 0.68 for a hashing baseline; Gemini reaches 1.00 but is ten times
+slower per query and quota-limited, which is why local is the default. The same run calibrates
+the relevance floor on off-topic questions, so "nothing relevant" is a result the agent sees,
+and CI fails if a change to chunking lowers the baseline (ADR-0009).
+
+**13. What would you do with more time?** A lead agent that delegates to specialists with
+private contexts and shared revisioned state (delegation as a tool that starts a child run with
+its own thread, so cancel and budget cascade); hybrid keyword plus vector retrieval and a
+reranker for the two questions the local model still misses; dollar budgets from a per-model
+pricing table; logical model roles with pinned versions and fallback chains; an MCP adapter for
+tools owned by other teams; generated TypeScript types from the proto; token streaming.

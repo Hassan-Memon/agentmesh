@@ -9,6 +9,12 @@
 #   2. cancellation     : cancel a waiting run; it ends CANCELLED and refuses approval
 #   3. token budget     : a writer run with a 1-token cap ends FAILED with BUDGET_EXCEEDED
 #   4. idempotency      : the same Idempotency-Key twice returns the same run id
+#   5. knowledge API    : ingest is idempotent per source, search returns scored hits with
+#                         provenance, an off-topic question returns nothing, limits return 400
+#   6. tools + recovery : the engineer agent calculates and searches, pauses before a write,
+#                         survives a runtime restart, and the note is written exactly once
+#   7. tools + cancel   : cancelling while a write waits for approval writes nothing
+#   8. tools + budget   : a 1-token cap stops the agent before any tool runs
 # Needs: bash, curl, docker, python3 (for JSON). No jq dependency.
 set -euo pipefail
 
@@ -40,6 +46,8 @@ events() { get "/runs/$1/events" | json '" ".join(str(e["seq"]) + ":" + e["type"
 ok() { echo "  PASS $*"; }
 
 echo "== gateway health"
+# Right after `up` or a runtime restart the gateway's gRPC channel needs a few seconds to connect.
+for ((i = 0; i < 90; i++)); do get /health 2>/dev/null | grep -q '"runtimeReachable":true' && break; sleep 1; done
 get /health; echo
 
 echo "== 1. restart recovery (reviewer: pause -> restart runtime -> approve)"
@@ -89,5 +97,104 @@ b=$(post /runs -H "idempotency-key: $key" -d '{"agent":"writer","input":"once"}'
 wait_status "$a" COMPLETED 60
 ok "both requests returned run $a"
 
+psql() { $COMPOSE exec -T postgres psql -U agentmesh -d agentmesh -tA -c "$1" | tr -d '[:space:]'; }
+# The body goes through stdin: a 50,000-character argument is over the command-line limit on Windows.
+http_code() { printf '%s' "$2" | curl -s -o /dev/null -w '%{http_code}' -X POST "$GW$1" -H 'content-type: application/json' --data-binary @-; }
+wait_runtime() {
+  for ((i = 0; i < 90; i++)); do
+    if get /health | grep -q '"runtimeReachable":true' && get /knowledge/stats 2>/dev/null | grep -q embeddingModel; then return 0; fi
+    sleep 1
+  done
+  echo "  runtime did not come back" >&2; return 1
+}
+
+# Smoke documents live in the real knowledge base; remove earlier runs' copies (they would compete
+# with this run's in search) and, at the end, this run's (so the base only holds real documents).
+clean_smoke_docs() {
+  $COMPOSE exec -T postgres psql -U agentmesh -d agentmesh -q -c "DO \$\$DECLARE t text; BEGIN
+    FOR t IN SELECT tablename FROM pg_tables WHERE tablename LIKE 'kb\\_%' LOOP
+      EXECUTE format('DELETE FROM %I WHERE source LIKE %L', t, 'smoke://%');
+    END LOOP; END\$\$;" >/dev/null
+}
+
+echo "== 5. knowledge API (real embeddings, idempotent ingestion, relevance floor, limits)"
+wait_runtime
+clean_smoke_docs
+get /knowledge/stats | pyjson '
+print("  model %s (%d dims), %d documents / %d chunks, floor %.2f, store %s" % (
+  d["embeddingModel"], d["embeddingDim"], d["documents"], d["chunks"], d["minScore"], d["store"]))
+assert d["store"]=="PgVectorMemory", d["store"]'
+stamp="$(date +%s)-$RANDOM"
+doc="{\"title\":\"Smoke test pump spec $stamp\",\"source\":\"smoke://pump-$stamp\",\"text\":\"# Pump P-101\\n\\nThe coolant pump P-101 is rated for 42 litres per minute at 3 bar. Marker $stamp.\"}"
+o1=$(post /knowledge/documents -d "$doc" | json 'd["outcome"]')
+o2=$(post /knowledge/documents -d "$doc" | json 'd["outcome"]')
+[[ "$o1" == "inserted" && "$o2" == "unchanged" ]] || { echo "  ingest outcomes: $o1 then $o2" >&2; exit 1; }
+doc2="${doc/42 litres/55 litres}"
+o3=$(post /knowledge/documents -d "$doc2" | json 'd["outcome"]')
+[[ "$o3" == "replaced" ]] || { echo "  edited document gave $o3, want replaced" >&2; exit 1; }
+ok "ingest: inserted, then unchanged, then replaced"
+post /knowledge/search -d '{"query":"what flow rate is the coolant pump rated for?","k":3}' | STAMP="$stamp" pyjson '
+import os
+top=d["hits"][0]
+assert top["source"]=="smoke://pump-"+os.environ["STAMP"], top["source"]
+assert top["score"]>=d["minScore"], (top["score"], d["minScore"])
+assert "55 litres" in top["content"] and "42 litres" not in top["content"], top["content"]
+print("  PASS search: top hit %s score %.3f (floor %.2f) in %s ms" % (top["source"], top["score"], d["minScore"], d["durationMs"]))'
+hits=$(post /knowledge/search -d '{"query":"how do I bake sourdough bread at home?"}' | json 'len(d["hits"])')
+[[ "$hits" == "0" ]] || { echo "  off-topic question returned $hits hits, want 0" >&2; exit 1; }
+ok "off-topic question returned 0 hits (dropped by the relevance floor)"
+big=$("$PY" -c "import json; print(json.dumps({'title':'big','text':'x'*50001}))")
+code=$(http_code /knowledge/documents "$big")
+[[ "$code" == "400" ]] || { echo "  50001-character document returned $code, want 400" >&2; exit 1; }
+long=$("$PY" -c "import json; print(json.dumps({'agent':'writer','input':'x'*8001}))")
+code=$(http_code /runs "$long")
+[[ "$code" == "400" ]] || { echo "  8001-character run input returned $code, want 400" >&2; exit 1; }
+ok "limits: 50001-character document and 8001-character run input both rejected with 400"
+
+TASK='Use the calculator to compute 5 * 12.5 * 4000^4 / (384 * 200000 * 8.33e6). Then you MUST call the record_note tool to record a note titled Beam deflection with the result in the body.'
+echo "== 6. tools + restart recovery (engineer: tools -> approval -> restart runtime -> approve)"
+id=$(post /runs -d "{\"agent\":\"engineer\",\"input\":\"$TASK\"}" | json 'd["id"]')
+wait_status "$id" WAITING_APPROVAL 120
+get "/runs/$id" | pyjson '
+i=d["interrupt"]; assert i["kind"]=="tool_approval", i
+names=[c["name"] for c in i["tool_calls"]]; assert names==["record_note"], names
+print("  waiting for approval of: record_note(%s)" % ", ".join(sorted(i["tool_calls"][0]["args"])))'
+[[ "$(psql "SELECT count(*) FROM agent_notes WHERE run_id = '$id'")" == "0" ]] || { echo "  a note was written before approval" >&2; exit 1; }
+echo "  restarting agent-runtime while the write waits for approval..."
+$COMPOSE restart agent-runtime >/dev/null
+wait_runtime; sleep 2
+post "/runs/$id/approve" -d '{"approved":true,"feedback":"approved after restart"}' >/dev/null
+wait_status "$id" COMPLETED 120
+get "/runs/$id/events" | pyjson '
+seqs=[e["seq"] for e in d]
+assert seqs==list(range(1,len(seqs)+1)), ("gap or duplicate in seq", seqs)
+calls=[e["payload"]["tool"] for e in d if e["type"]=="TOOL_CALL"]
+assert "calculator" in calls and "record_note" in calls, calls
+calc=[e["payload"] for e in d if e["type"]=="TOOL_RESULT" and e["payload"]["tool"]=="calculator"][0]
+assert calc["ok"] and "25.0" in calc["preview"], calc
+print("  PASS tools ran: %s; calculator result %s; seq 1..%d contiguous across the restart" % (", ".join(calls), calc["preview"][-60:], len(seqs)))'
+notes=$(psql "SELECT count(*) FROM agent_notes WHERE run_id = '$id'")
+[[ "$notes" == "1" ]] || { echo "  expected exactly 1 note for the run, found $notes" >&2; exit 1; }
+ok "exactly one note in Postgres for run $id after approval + restart"
+
+echo "== 7. tools + cancellation (engineer waiting on a write -> cancel)"
+id=$(post /runs -d "{\"agent\":\"engineer\",\"input\":\"$TASK\"}" | json 'd["id"]')
+wait_status "$id" WAITING_APPROVAL 120
+post "/runs/$id/cancel" -d '{"reason":"smoke test"}' >/dev/null
+wait_status "$id" CANCELLED 10
+code=$(http_code "/runs/$id/approve" '{"approved":true}')
+notes=$(psql "SELECT count(*) FROM agent_notes WHERE run_id = '$id'")
+[[ "$code" == "409" && "$notes" == "0" ]] || { echo "  approve returned $code (want 409), notes $notes (want 0)" >&2; exit 1; }
+ok "cancelled; approve now 409; no note was written"
+
+echo "== 8. tools + token budget (engineer with maxTotalTokens=1)"
+id=$(post /runs -d "{\"agent\":\"engineer\",\"input\":\"$TASK\",\"maxTotalTokens\":1}" | json 'd["id"]')
+wait_status "$id" FAILED 60
+ev=$(events "$id")
+echo "$ev" | grep -q BUDGET_EXCEEDED || { echo "  no BUDGET_EXCEEDED event: $ev" >&2; exit 1; }
+if echo "$ev" | grep -q TOOL_CALL; then echo "  a tool ran after the budget was exceeded: $ev" >&2; exit 1; fi
+ok "ended FAILED with BUDGET_EXCEEDED before any tool ran"
+
+clean_smoke_docs
 echo
 echo "ALL PASSED against $GW with real Postgres and RabbitMQ"

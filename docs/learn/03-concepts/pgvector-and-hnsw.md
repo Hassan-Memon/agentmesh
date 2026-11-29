@@ -5,11 +5,11 @@ HNSW is the index type that makes nearest-neighbour search fast enough to use.
 
 ## Why vectors
 
-An embedding model turns text into a list of floats (128 for our stub, 384 for MiniLM, 1536
-for OpenAI's small model) such that similar meanings land near each other. "Retrieval" means:
-embed the query, find the stored vectors closest to it, hand the matching text to the LLM as
-context. That is the whole of RAG, and the `researcher` agent does exactly this in
-`agents/researcher.py` -> `memory/store.py`.
+An embedding model turns text into a list of floats (128 for our stub, 384 for the default
+`BAAI/bge-small-en-v1.5`, 768 for Gemini as we request it) such that similar meanings land
+near each other. "Retrieval" means: embed the query, find the stored vectors closest to it,
+hand the matching text to the LLM as context. That is the whole of RAG. The `researcher` agent
+and the `knowledge_search` tool both do it through `memory/knowledge.py` -> `memory/store.py`.
 
 ## The table
 
@@ -17,19 +17,25 @@ context. That is the whole of RAG, and the `researcher` agent does exactly this 
 
 ```sql
 CREATE EXTENSION IF NOT EXISTS vector;
-CREATE TABLE agent_memories (
+CREATE TABLE kb_fastembed_baai_bge_small_en__384_3f39a1 (
   id uuid PRIMARY KEY,
   namespace text NOT NULL,
+  source text NOT NULL,       -- document id (path or URL); re-ingesting it replaces it
+  doc_hash text NOT NULL,     -- hash of the whole document; same hash = nothing to do
+  chunk_index int NOT NULL,
   content text NOT NULL,
-  metadata jsonb NOT NULL,
-  embedding vector(128) NOT NULL,
+  metadata jsonb NOT NULL,    -- title, heading path, offsets, ingestion time
+  embedding vector(384) NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX ... ON agent_memories USING hnsw (embedding vector_cosine_ops);
+CREATE INDEX ... USING hnsw (embedding vector_cosine_ops);
+CREATE INDEX ... (namespace, source);
 ```
 
-The dimension is part of the type: `vector(128)`. Change embedding model, change dimension,
-new table. `namespace` separates corpora (the seed knowledge base uses `knowledge`).
+The dimension is part of the type: `vector(384)`. Change embedding model, change dimension,
+so the table name is derived from the model id and dimension (`table_name_for` in
+`store.py`): each model gets its own table, and switching models can never mix vectors that
+are not comparable. `namespace` separates corpora (the knowledge base uses `knowledge`).
 
 ## Distance operators
 
@@ -43,7 +49,7 @@ The search query in `store.py`:
 
 ```sql
 SELECT id, content, metadata, 1 - (embedding <=> %s) AS score
-FROM agent_memories WHERE namespace = %s
+FROM kb_... WHERE namespace = %s
 ORDER BY embedding <=> %s LIMIT %s
 ```
 
@@ -85,16 +91,21 @@ is fine.
 
 - `InMemorySemanticMemory` does brute-force cosine in Python when `DATABASE_URL` is unset.
 - `StubEmbeddings` is a hashing-trick bag-of-words: deterministic, no model, lexical overlap
-  still ranks first, which is why `test_memory.py` can assert ordering.
+  still ranks first, which is why `test_memory.py` can assert ordering. It is also the
+  baseline in the retrieval evaluation: a real model has to beat it, and the default one
+  does by a wide margin (hit@5 0.94 against 0.68; see `docs/evals/retrieval-report.md`).
 
 ## Try it
 
 With compose running:
 
 ```bash
+docker compose -f infra/docker-compose.yml exec postgres psql -U agentmesh -c '\dt kb_*'
+# then, with the table name it printed:
 docker compose -f infra/docker-compose.yml exec postgres psql -U agentmesh -c \
- "EXPLAIN ANALYZE SELECT id FROM agent_memories ORDER BY embedding <=> (SELECT embedding FROM agent_memories LIMIT 1) LIMIT 3;"
+ "EXPLAIN ANALYZE SELECT id FROM <table> ORDER BY embedding <=> (SELECT embedding FROM <table> LIMIT 1) LIMIT 3;"
 ```
 
-Look for `Index Scan using agent_memories_embedding_hnsw`. Drop the index and run it again to
-see `Seq Scan`.
+Look for `Index Scan using <table>_hnsw`. With a few hundred rows the planner may still
+choose `Seq Scan`, because scanning is cheaper than the index at that size; that is the
+planner being right, not the index being broken.

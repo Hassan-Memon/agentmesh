@@ -1,0 +1,19 @@
+# The build context for all three images is the repo root, so this is the ignore file Docker
+# actually reads (the ones under apps/ only apply when that directory is the context).
+# Keeping local installs out makes `docker compose build` send a few MB instead of hundreds,
+# and stops a host node_modules or .next from overwriting what the image built for Linux.
+.git
+**/node_modules
+**/.venv
+**/.next
+**/.open-next
+**/.wrangler
+**/dist
+**/coverage
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/*.pyc
+.env
+**/.env
+**/.env.local
