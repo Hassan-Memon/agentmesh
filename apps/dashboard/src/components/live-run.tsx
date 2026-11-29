@@ -226,7 +226,9 @@ function Output({ output }: { output: Record<string, unknown> }) {
     ...(toolCalls.length ? ['tool_calls'] : []),
     ...(sources.length ? ['sources'] : []),
     ...(steps ? ['tool_steps', 'tool_steps_limit'] : []),
+    'final_answer_by_model',
   ]);
+  const summaryByModel = output.final_answer_by_model !== false;
   const rest = Object.fromEntries(Object.entries(output).filter(([k]) => !shown.has(k)));
   return (
     <div className="space-y-4 text-sm">
@@ -234,6 +236,9 @@ function Output({ output }: { output: Record<string, unknown> }) {
         <div key={k}>
           <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{k}</p>
           <Markdown text={String(output[k])} />
+          {k === 'answer' && !summaryByModel ? (
+            <p className="mt-2 text-xs text-warn">The model did not write this summary: the provider refused the final call. The tool results above are real.</p>
+          ) : null}
         </div>
       ))}
       {toolCalls.length > 0 ? (

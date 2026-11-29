@@ -59,8 +59,11 @@ return `RESOURCE_EXHAUSTED` from `StartRun` when the queue is deep.
   least-once delivery from the bus is safe. The dashboard also dedupes by `seq`.
 - **Approval.** `RunsService.approve` checks status and the runtime checks again
   (`FAILED_PRECONDITION`), so a double click resumes once.
-- **Node side effects.** Code before `interrupt()` runs twice (ADR-0005). Keep writes after
-  the interrupt node.
+- **Node side effects.** Code before `interrupt()` runs twice (ADR-0005). The `engineer`'s
+  `act` node interrupts before executing any tool, and every tool that writes carries an
+  idempotency key (run, tool, arguments) enforced by a unique column, so a replay, a retry or a
+  resume after a restart cannot apply the effect twice (ADR-0008). Read-only tools may be
+  retried; side-effect tools never are.
 
 ## Consistency
 

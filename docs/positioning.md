@@ -52,6 +52,9 @@ servers.
 ## What it is not (yet)
 
 - Not multi-tenant and not authenticated. Put it behind your SSO proxy.
+- Not a multi-agent planner yet: agents do not delegate to each other. Tools are in-process
+  (no MCP adapter yet), approval is per step, and retrieval is vector-only. The order to
+  remove these is in [roadmap.md](roadmap.md).
 - Not a visual graph builder. Agents are Python files.
 - Not a replacement for a workflow engine at millions of runs per day. See the trade-offs doc
   for the path there.
