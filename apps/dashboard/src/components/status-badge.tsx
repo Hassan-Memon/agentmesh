@@ -7,6 +7,7 @@ const styles: Record<RunStatus, { dot: string; label: string }> = {
   COMPLETED: { dot: 'bg-ok', label: 'Completed' },
   FAILED: { dot: 'bg-danger', label: 'Failed' },
   REJECTED: { dot: 'bg-danger', label: 'Rejected' },
+  CANCELLED: { dot: 'bg-muted', label: 'Cancelled' },
 };
 
 export function StatusBadge({ status }: { status: RunStatus }) {

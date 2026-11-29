@@ -51,14 +51,17 @@ connection each.
 | --- | --- |
 | `DEMO_MODE` | `1` for the stub, `0` for a real model |
 | `LLM_PROVIDER` | `groq` (or `gemini`, `openrouter`, `openinfer`) |
-| `LLM_MODEL` | for Groq, for example `llama-3.1-8b-instant` |
-| `GROQ_API_KEY` | your key (only when `DEMO_MODE=0`) |
+| `LLM_MODEL` | a model id your key can use: Groq `openai/gpt-oss-20b`, Gemini `gemini-3.5-flash`. List them with `GET /openai/v1/models` (Groq) or `/v1beta/openai/models` (Gemini); older ids return 404 |
+| `GROQ_API_KEY` / `GEMINI_API_KEY` | your key (only when `DEMO_MODE=0`) |
+| `RUN_MAX_TOTAL_TOKENS` | optional default token cap per run; `0` = unlimited |
 | `DATABASE_URL` | Neon connection string |
 | `BUS_URL` | CloudAMQP URL |
 | `AGENT_RUNTIME_GRPC_PORT` | `50051` |
 
 Free tier note: the service sleeps when idle. The first run after a sleep takes 30 to 60
-seconds while the container starts; the gateway's gRPC client reconnects automatically.
+seconds while the container starts; the gateway's gRPC client reconnects automatically, and
+the runtime keeps retrying CloudAMQP in the background if it wakes first. Runs waiting for
+approval survive the sleep: they are rebuilt from the Neon checkpoint on approval.
 
 ## 4. Gateway: Render web service
 
@@ -75,7 +78,9 @@ seconds while the container starts; the gateway's gRPC client reconnects automat
 | `CORS_ORIGIN` | your Vercel URL, for example `https://agentmesh.vercel.app` |
 | `MONGO_URL` | optional, Atlas M0 connection string |
 
-The container runs `prisma migrate deploy` at startup, so the schema stays current.
+The container runs `prisma migrate deploy` at startup, so the schema stays current
+(including `20261129000000_cancel_and_idempotency`, which adds `CANCELLED` and
+`Run.idempotencyKey`).
 
 Note on gRPC over the public internet: the client uses insecure credentials by default,
 which is right for a private network. If the runtime is only reachable via a public TLS
@@ -90,7 +95,9 @@ network. Keeping them together is simpler and is the recommended layout.
 3. Deploy. Add the Vercel URL to the gateway's `CORS_ORIGIN`.
 
 The dashboard talks to the gateway directly from the browser (REST and Socket.IO), so the
-gateway must allow the Vercel origin.
+gateway must allow the Vercel origin. Server-rendered pages use the same public URL on Vercel;
+`GATEWAY_INTERNAL_URL` is only needed when the dashboard and gateway share a private network
+whose hostnames differ from the public one, as in Compose.
 
 ### 5b. Dashboard demo: Deploy to Cloudflare Workers (free)
 

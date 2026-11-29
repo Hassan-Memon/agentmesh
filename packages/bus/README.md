@@ -18,6 +18,11 @@ async with bus.subscribe("run.#") as sub:
     env = await sub.get()
 ```
 
+`ReconnectingBus(factory)` wraps any of them for a broker that may not be up yet: it
+publishes in-process until `factory().connect()` succeeds, retrying in the background with
+capped backoff, then delegates to the broker. The runtime uses it for every non-`memory://`
+URL (ADR-0007).
+
 Routing keys follow the AMQP topic convention (`run.<run_id>.<event_type>`), and the
 `*` / `#` wildcards work identically for every adapter (Kafka filters client-side).
 See `docs/learn/03-concepts/message-brokers-and-delivery-guarantees.md` in the repo root.

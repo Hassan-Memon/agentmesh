@@ -11,6 +11,8 @@ const tone: Record<RunEventType, string> = {
   DONE: 'bg-ok',
   FAILED: 'bg-danger',
   LOG: 'bg-muted',
+  CANCELLED: 'bg-muted',
+  BUDGET_EXCEEDED: 'bg-danger',
 };
 
 function describe(ev: RunEvent): string {
@@ -32,6 +34,10 @@ function describe(ev: RunEvent): string {
       return `Done: ${String(p.status ?? 'COMPLETED').toLowerCase()}`;
     case 'FAILED':
       return `Failed: ${String(p.error ?? 'unknown error')}`;
+    case 'CANCELLED':
+      return `Cancelled${typeof p.reason === 'string' && p.reason ? `: ${p.reason}` : ''}${p.while === 'waiting_approval' ? ' (while waiting for approval)' : ''}`;
+    case 'BUDGET_EXCEEDED':
+      return `Budget exceeded: ${String(p.total_tokens ?? '?')} tokens used, cap ${String(p.max_total_tokens ?? '?')}`;
     default:
       return typeof p.error === 'string' ? `Log: ${p.error}` : 'Log';
   }

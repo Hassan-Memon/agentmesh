@@ -2,7 +2,7 @@
 // event log, WebSocket gateway. Nest's testing module builds the same DI graph as production.
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { RunStatus } from '@prisma/client';
+import { Prisma, RunStatus } from '@prisma/client';
 import { BusState } from '../bus/bus-state';
 import { EventLogService } from '../events/event-log.service';
 import { AgentGrpcClient } from '../grpc/agent-grpc.client';
@@ -31,8 +31,8 @@ function ev(partial: Partial<GrpcRunEvent> & Pick<GrpcRunEvent, 'type' | 'seq'>)
 describe('RunsService', () => {
   let service: RunsService;
   let prisma: { run: { create: jest.Mock; update: jest.Mock; findUnique: jest.Mock; findMany: jest.Mock } };
-  let grpc: { startRun: jest.Mock; resumeRun: jest.Mock };
-  let events: { append: jest.Mock; list: jest.Mock };
+  let grpc: { startRun: jest.Mock; resumeRun: jest.Mock; cancelRun: jest.Mock };
+  let events: { append: jest.Mock; list: jest.Mock; lastSeq: jest.Mock };
   let ws: { emitRunEvent: jest.Mock };
   let bus: BusState;
 
@@ -45,8 +45,8 @@ describe('RunsService', () => {
         findMany: jest.fn(async () => []),
       },
     };
-    grpc = { startRun: jest.fn(), resumeRun: jest.fn() };
-    events = { append: jest.fn(async () => undefined), list: jest.fn(async () => []) };
+    grpc = { startRun: jest.fn(), resumeRun: jest.fn(), cancelRun: jest.fn(async () => ({ status: 'RUN_STATUS_CANCELLED' })) };
+    events = { append: jest.fn(async () => undefined), list: jest.fn(async () => []), lastSeq: jest.fn(async () => 0) };
     ws = { emitRunEvent: jest.fn() };
     bus = new BusState();
 
@@ -137,6 +137,7 @@ describe('RunsService', () => {
       approved: false,
       feedback: 'needs work',
       resume_payload_json: '',
+      last_seq: 0,
     });
     await service.drain();
     expect(prisma.run.update.mock.calls.at(-1)?.[0].data.status).toBe(RunStatus.REJECTED);
@@ -165,5 +166,129 @@ describe('RunsService', () => {
     const last = prisma.run.update.mock.calls.at(-1)?.[0].data;
     expect(last.status).toBe(RunStatus.FAILED);
     expect(last.error).toContain('UNAVAILABLE');
+  });
+
+  it('approve passes the last persisted seq so a restarted runtime keeps numbering', async () => {
+    prisma.run.findUnique.mockResolvedValue({ id: 'r1', status: RunStatus.WAITING_APPROVAL });
+    events.lastSeq.mockResolvedValue(6);
+    grpc.resumeRun.mockReturnValue(stream([ev({ type: 'RESUMED', seq: 7 })]));
+    await service.approve('r1', { approved: true });
+    expect(events.lastSeq).toHaveBeenCalledWith('r1');
+    expect(grpc.resumeRun).toHaveBeenCalledWith(expect.objectContaining({ last_seq: 6 }));
+  });
+
+  it('start passes maxTotalTokens through to the runtime', async () => {
+    grpc.startRun.mockReturnValue(stream([]));
+    await service.start({ agent: 'writer', input: 'x', maxTotalTokens: 500 });
+    expect(grpc.startRun).toHaveBeenCalledWith(expect.objectContaining({ max_total_tokens: 500 }));
+  });
+
+  it('BUDGET_EXCEEDED marks the run FAILED with the error and usage', async () => {
+    grpc.startRun.mockReturnValue(
+      stream([
+        ev({ type: 'RUN_STARTED', seq: 1 }),
+        ev({
+          type: 'BUDGET_EXCEEDED',
+          seq: 2,
+          payload_json: JSON.stringify({ error: 'token budget exceeded: 120 > 100', max_total_tokens: 100, total_tokens: 120 }),
+          usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 },
+        }),
+      ]),
+    );
+    await service.start({ agent: 'writer', input: 'x', maxTotalTokens: 100 });
+    await service.drain();
+    const last = prisma.run.update.mock.calls.at(-1)?.[0].data;
+    expect(last.status).toBe(RunStatus.FAILED);
+    expect(last.error).toContain('token budget exceeded');
+    expect(last.usage).toEqual({ prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 });
+  });
+
+  describe('idempotency', () => {
+    it('returns the existing run for a repeated Idempotency-Key without calling the runtime', async () => {
+      const existing = { id: 'first', status: RunStatus.RUNNING, idempotencyKey: 'k1' };
+      prisma.run.findUnique.mockResolvedValue(existing);
+      const run = await service.start({ agent: 'writer', input: 'x' }, 'k1');
+      expect(run).toBe(existing);
+      expect(prisma.run.create).not.toHaveBeenCalled();
+      expect(grpc.startRun).not.toHaveBeenCalled();
+    });
+
+    it('stores the key on first use', async () => {
+      prisma.run.findUnique.mockResolvedValue(null);
+      grpc.startRun.mockReturnValue(stream([]));
+      await service.start({ agent: 'writer', input: 'x' }, 'k2');
+      expect(prisma.run.create.mock.calls[0][0].data.idempotencyKey).toBe('k2');
+    });
+
+    it('a lost race on the unique index returns the winner', async () => {
+      prisma.run.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'winner', idempotencyKey: 'k3' });
+      prisma.run.create.mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError('unique', { code: 'P2002', clientVersion: 'test' }),
+      );
+      const run = await service.start({ agent: 'writer', input: 'x' }, 'k3');
+      expect(run.id).toBe('winner');
+      expect(grpc.startRun).not.toHaveBeenCalled();
+    });
+
+    it('without a key every call starts a new run', async () => {
+      grpc.startRun.mockReturnValue(stream([]));
+      await service.start({ agent: 'writer', input: 'x' });
+      await service.start({ agent: 'writer', input: 'x' });
+      expect(prisma.run.create).toHaveBeenCalledTimes(2);
+      expect(prisma.run.create.mock.calls[0][0].data.idempotencyKey).toBeNull();
+    });
+  });
+
+  describe('cancel', () => {
+    it('a WAITING_APPROVAL run is told to the runtime and marked CANCELLED here', async () => {
+      prisma.run.findUnique.mockResolvedValue({ id: 'r1', status: RunStatus.WAITING_APPROVAL });
+      const run = await service.cancel('r1', { reason: 'no longer needed' });
+      expect(grpc.cancelRun).toHaveBeenCalledWith({ run_id: 'r1', reason: 'no longer needed' });
+      expect(run.status).toBe(RunStatus.CANCELLED);
+      expect(prisma.run.update.mock.calls.at(-1)?.[0].data.error).toBe('no longer needed');
+    });
+
+    it('a RUNNING run is cancelled through the open stream, which persists CANCELLED', async () => {
+      let release!: () => void;
+      const gate = new Promise<void>((r) => (release = r));
+      async function* slow(): AsyncIterable<GrpcRunEvent> {
+        yield ev({ type: 'RUN_STARTED', seq: 1 });
+        await gate;
+        yield ev({ type: 'CANCELLED', seq: 2, payload_json: JSON.stringify({ reason: 'stop', while: 'running' }) });
+      }
+      grpc.startRun.mockReturnValue(slow());
+      const started = await service.start({ agent: 'writer', input: 'x' });
+      prisma.run.findUnique.mockResolvedValue({ id: started.id, status: RunStatus.RUNNING });
+
+      const run = await service.cancel(started.id, { reason: 'stop' });
+      expect(grpc.cancelRun).toHaveBeenCalledWith({ run_id: started.id, reason: 'stop' });
+      expect(run.status).toBe(RunStatus.RUNNING); // not yet: the runtime decides when it has stopped
+
+      release();
+      await service.drain();
+      const last = prisma.run.update.mock.calls.at(-1)?.[0].data;
+      expect(last.status).toBe(RunStatus.CANCELLED);
+      expect(last.error).toBe('stop');
+    });
+
+    it('is a no-op on terminal runs', async () => {
+      prisma.run.findUnique.mockResolvedValue({ id: 'r1', status: RunStatus.COMPLETED });
+      const run = await service.cancel('r1');
+      expect(run.status).toBe(RunStatus.COMPLETED);
+      expect(grpc.cancelRun).not.toHaveBeenCalled();
+    });
+
+    it('still cancels locally when the runtime has no record (NOT_FOUND)', async () => {
+      prisma.run.findUnique.mockResolvedValue({ id: 'r1', status: RunStatus.WAITING_APPROVAL });
+      grpc.cancelRun.mockRejectedValueOnce(new Error("5 NOT_FOUND: unknown run 'r1'"));
+      const run = await service.cancel('r1');
+      expect(run.status).toBe(RunStatus.CANCELLED);
+    });
+
+    it('propagates other runtime errors', async () => {
+      prisma.run.findUnique.mockResolvedValue({ id: 'r1', status: RunStatus.RUNNING });
+      grpc.cancelRun.mockRejectedValueOnce(new Error('14 UNAVAILABLE'));
+      await expect(service.cancel('r1')).rejects.toThrow('UNAVAILABLE');
+    });
   });
 });

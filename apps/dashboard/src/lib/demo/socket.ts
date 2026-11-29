@@ -31,11 +31,13 @@ export class DemoRunsSocket {
     return this;
   }
 
-  emit(event: string, runId?: unknown): this {
+  emit(event: string, runId?: unknown, ack?: unknown): this {
     if (typeof runId === 'string' && runId) {
       if (event === 'join') this.rooms.add(runId);
       if (event === 'leave') this.rooms.delete(runId);
     }
+    // Socket.IO calls the last-argument function with the server's reply; mirror that.
+    if (typeof ack === 'function') queueMicrotask(() => (ack as (r: unknown) => void)({ ok: true }));
     return this;
   }
 

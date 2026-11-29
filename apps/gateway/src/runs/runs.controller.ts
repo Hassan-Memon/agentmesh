@@ -1,7 +1,8 @@
-import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, ParseIntPipe, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { Run } from '@prisma/client';
 import { RunEventDto } from '../events/run-event';
 import { ApproveRunDto } from './dto/approve-run.dto';
+import { CancelRunDto } from './dto/cancel-run.dto';
 import { StartRunDto } from './dto/start-run.dto';
 import { RunsService } from './runs.service';
 
@@ -9,11 +10,15 @@ import { RunsService } from './runs.service';
 export class RunsController {
   constructor(private readonly runs: RunsService) {}
 
-  /** POST /runs : start a run. Returns 202 because the work continues after the response. */
+  /**
+   * POST /runs : start a run. Returns 202 because the work continues after the response.
+   * An optional `Idempotency-Key` header makes retries safe: the same key returns the run
+   * that was created the first time instead of starting another one.
+   */
   @Post()
   @HttpCode(202)
-  start(@Body() dto: StartRunDto): Promise<Run> {
-    return this.runs.start(dto);
+  start(@Body() dto: StartRunDto, @Headers('idempotency-key') idempotencyKey?: string): Promise<Run> {
+    return this.runs.start(dto, idempotencyKey);
   }
 
   /** GET /runs?limit=50 : newest first. */
@@ -39,5 +44,12 @@ export class RunsController {
   @HttpCode(202)
   approve(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ApproveRunDto): Promise<Run> {
     return this.runs.approve(id, dto);
+  }
+
+  /** POST /runs/:id/cancel : stop a RUNNING or WAITING_APPROVAL run. Idempotent on terminal runs. */
+  @Post(':id/cancel')
+  @HttpCode(202)
+  cancel(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelRunDto): Promise<Run> {
+    return this.runs.cancel(id, dto);
   }
 }

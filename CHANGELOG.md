@@ -4,6 +4,61 @@ All notable changes to AgentMesh are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Recovery after a runtime restart.** The runtime's in-memory run store is now a cache: on a
+  miss, `ResumeRun` and `GetRun` rebuild the run from the LangGraph checkpoint (agent name,
+  metadata and token cap are stored in graph state). The gateway passes `last_seq` on resume so
+  event numbering continues. A paused run really does survive `docker compose restart
+  agent-runtime` now. (ADR-0006)
+- **Cancellation.** `CancelRun` RPC, `POST /runs/:id/cancel`, `CANCELLED` status and event, and a
+  Cancel button on the run page. A running run has its in-flight model call cancelled; a waiting
+  run is finalised; finished runs are a no-op.
+- **Token budgets.** `max_total_tokens` on `StartRun` (`maxTotalTokens` on `POST /runs`, default
+  `RUN_MAX_TOTAL_TOKENS`). When cumulative usage passes the cap the graph is closed and the run
+  ends with a `BUDGET_EXCEEDED` event and status `FAILED`. The run form has a budget field.
+- **Markdown output.** Answers, drafts, outlines and review notes render as Markdown (bold,
+  lists, code, tables) with `react-markdown` and `remark-gfm`, instead of showing raw `**`.
+  Raw HTML in model output is not rendered, so it cannot inject markup.
+- **Idempotent starts.** `POST /runs` honours an `Idempotency-Key` header backed by a unique
+  column; retries return the first run. The dashboard sends a fresh key per submit.
+- 14 runtime tests (`tests/test_durability.py`), 2 gRPC tests, 3 bus tests and 12 gateway tests
+  for the above.
+- Docs: ADR-0006 and ADR-0007; the learn track (walkthrough, trade-offs, concepts on
+  checkpoints, brokers, WebSockets and Next.js, new exercises 4b, 5b, 11, 11b), the talk track,
+  deploy guide and package READMEs updated.
+
+- `infra/smoke.sh`: end-to-end check of restart recovery, cancel, budget and idempotency against
+  the running Compose stack. Verified with the stub model, Groq `openai/gpt-oss-20b` and Gemini
+  `gemini-3.5-flash`.
+
+### Changed
+- Prisma migration `20261129000000_cancel_and_idempotency` adds `CANCELLED` to `RunStatus` and
+  `Run.idempotencyKey`.
+
+### Fixed
+- `docker compose up` never saw the repo-root `.env` (Compose reads the one next to the compose
+  file), so API keys and `DEMO_MODE=0` were silently ignored. The runtime service now loads
+  `../.env` with `env_file`, and the `environment` block no longer repeats those variables, which
+  would have overridden the file with empty defaults.
+- The Compose dashboard showed "Gateway not reachable" on every page: server components fetched
+  `http://localhost:4000`, which inside the dashboard container is the dashboard itself. Server-side
+  requests now use `GATEWAY_INTERNAL_URL` (set to `http://gateway:4000` in Compose); the browser
+  keeps using `NEXT_PUBLIC_GATEWAY_URL`.
+- Runs looked stuck at "Running" in the dashboard although they had finished. Three causes, all
+  fixed and checked in a headless browser:
+  - The runtime tried RabbitMQ once at startup. After a restart of all containers it started a
+    few seconds before the broker, fell back to an in-process bus for good, and published
+    nothing, while the gateway (connected to RabbitMQ) waited for broker events. The new
+    `ReconnectingBus` keeps retrying in the background and switches over once connected.
+  - A fast run could finish before the page joined its WebSocket room. The run page now refetches
+    the run and its event log after every acknowledged join, and polls every 4 s until the run
+    is finished.
+  - Over the bus the browser can see DONE before the gateway has saved the output, so a refetch
+    returned no output. The page now applies status, output and errors from the events
+    themselves, and a stale refetch can no longer move a finished run backwards.
+
 ## [0.1.0] - 2026-11-10
 
 First public release. This repository previously held FastAPI book exercises from 2023. That

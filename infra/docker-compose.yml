@@ -1,5 +1,7 @@
 # AgentMesh local stack. Everything runs with no API keys (DEMO_MODE=1 uses a stub LLM).
 #   docker compose -f infra/docker-compose.yml up --build
+# To use a real model, set DEMO_MODE=0, LLM_PROVIDER and LLM_MODEL (and the key) in the repo-root
+# .env; the agent-runtime service loads that file (no .env means DEMO_MODE=1, stub model).
 # Optional profiles:
 #   --profile kafka      Redpanda (Kafka API) instead of / alongside RabbitMQ
 #   --profile nosql      MongoDB for the run event log
@@ -80,17 +82,15 @@ services:
     build:
       context: ..
       dockerfile: services/agent-runtime/Dockerfile
+    # Compose only reads a .env next to this file for ${...} substitution, so the repo-root
+    # .env (keys, DEMO_MODE, LLM_PROVIDER) is loaded into the container explicitly here.
+    env_file:
+      - path: ../.env
+        required: false
+    # Only the values that differ inside the network are set here. Anything listed in
+    # `environment` overrides env_file, so model/provider/keys deliberately are NOT repeated.
     environment:
-      DEMO_MODE: ${DEMO_MODE:-1}
-      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
-      LLM_MODEL: ${LLM_MODEL:-llama3.2}
       OLLAMA_BASE_URL: http://ollama:11434/v1
-      OPENINFER_BASE_URL: ${OPENINFER_BASE_URL:-}
-      OPENINFER_API_KEY: ${OPENINFER_API_KEY:-}
-      GROQ_API_KEY: ${GROQ_API_KEY:-}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
-      EMBEDDINGS_PROVIDER: ${EMBEDDINGS_PROVIDER:-stub}
       DATABASE_URL: postgresql://agentmesh:agentmesh@postgres:5432/agentmesh
       BUS_URL: amqp://agentmesh:agentmesh@rabbitmq:5672/
       AGENT_RUNTIME_GRPC_PORT: "50051"
@@ -130,7 +130,11 @@ services:
       args:
         NEXT_PUBLIC_GATEWAY_URL: http://localhost:4000
     environment:
+      # Browser -> gateway goes through the published port on the host...
       NEXT_PUBLIC_GATEWAY_URL: http://localhost:4000
+      # ...but server-rendered pages run inside this container, where localhost is the
+      # dashboard itself. They reach the gateway by its service name instead.
+      GATEWAY_INTERNAL_URL: http://gateway:4000
     ports:
       - "3000:3000"
     depends_on:

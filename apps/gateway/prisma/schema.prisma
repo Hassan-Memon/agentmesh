@@ -20,6 +20,7 @@ enum RunStatus {
   COMPLETED
   FAILED
   REJECTED
+  CANCELLED
 }
 
 /// One agent run. `id` is also the LangGraph thread_id on the runtime side.
@@ -35,6 +36,9 @@ model Run {
   interrupt Json?
   usage     Json?
   error     String?
+  /// Client-supplied Idempotency-Key header on POST /runs. A retry with the same key
+  /// returns this run instead of starting a second one.
+  idempotencyKey String? @unique
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   events    RunEvent[]

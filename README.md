@@ -30,7 +30,11 @@ and leaves out the lock-in:
 - **Events, not polling.** Every node start, node finish, token usage report, interrupt and
   completion is a `RunEvent` on RabbitMQ (Kafka/Redpanda optional) and on a WebSocket.
 - **Humans in the loop by design.** The `reviewer` agent pauses with LangGraph `interrupt()`;
-  the dashboard shows an approval card; `POST /runs/:id/approve` resumes from the checkpoint.
+  the dashboard shows an approval card; `POST /runs/:id/approve` resumes from the checkpoint,
+  even after the runtime was restarted in between (the run record is rebuilt from the checkpoint).
+- **Bounded and stoppable.** `POST /runs/:id/cancel` stops a run mid-node; `maxTotalTokens` on
+  `POST /runs` ends it with `BUDGET_EXCEEDED` when the cap is passed; an `Idempotency-Key`
+  header makes retried starts return the same run.
 - **Memory with a strategy.** Short-term state in the graph, episodic memory in Postgres
   checkpoints, semantic memory in pgvector with an HNSW index, and a context-window budgeter
   that trims by token count.
@@ -65,7 +69,7 @@ flowchart LR
 
   D -- HTTP --> R
   D <-- WebSocket --> W
-  R -- gRPC StartRun / ResumeRun / GetRun --> G
+  R -- gRPC StartRun / ResumeRun / GetRun / CancelRun --> G
   G --> E
   E --> A1 & A2 & A3
   A1 --> V
@@ -118,9 +122,9 @@ sequenceDiagram
 apps/gateway            Nest.js 11 REST + Socket.IO gateway, gRPC client, Prisma, RabbitMQ consumer
 apps/dashboard          Next.js 15 App Router dashboard (agents, runs, live timeline, HITL)
 services/agent-runtime  Python gRPC server hosting LangGraph agents, memory, run engine
-packages/bus            Python event-bus abstraction (in-memory, RabbitMQ, Kafka)
+packages/bus            Python event-bus abstraction (in-memory, RabbitMQ, Kafka, reconnecting wrapper)
 proto/agentmesh/v1      agent.proto: the contract between gateway and runtime
-infra/                  docker-compose.yml and Postgres init
+infra/                  docker-compose.yml, Postgres init, smoke.sh (end-to-end check)
 docs/                   ADRs, positioning, deploy guide, docs/learn teaching track
 ```
 
@@ -143,8 +147,11 @@ Then open:
 
 Start a run from the dashboard ("New run"), pick `reviewer`, watch the timeline fill, and
 approve it when the card appears. With `DEMO_MODE=1` the LLM is a deterministic stub, so the
-whole thing runs offline. To use a real model set `DEMO_MODE=0` and pick a provider in `.env`
-(for example `LLM_PROVIDER=groq` with `GROQ_API_KEY`, or `--profile local-llm` for Ollama).
+whole thing runs offline. To use a real model set `DEMO_MODE=0`, `LLM_PROVIDER` and
+`LLM_MODEL` in the repo-root `.env`, which the runtime container loads (for example `groq` with
+`openai/gpt-oss-20b` and `GROQ_API_KEY`, `gemini` with `gemini-3.5-flash` and `GEMINI_API_KEY`,
+or `--profile local-llm` for Ollama), then `docker compose -f infra/docker-compose.yml up -d
+agent-runtime`. Switching models is that one change.
 
 ### Run the pieces individually
 
@@ -171,14 +178,21 @@ npm ci && npm run dev                           # :3000
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/agents` | List registered agents (via gRPC `ListAgents`) |
-| POST | `/runs` | Start a run `{agent, input, metadata?}`; returns the run record |
+| POST | `/runs` | Start a run `{agent, input, metadata?, maxTotalTokens?}`; returns the run record. Optional `Idempotency-Key` header: a retry returns the same run |
 | GET | `/runs` | List recent runs |
 | GET | `/runs/:id` | Run record with status, output and interrupt payload |
 | GET | `/runs/:id/events` | Persisted event log for the run |
-| POST | `/runs/:id/approve` | Resume a run waiting on a human `{approved, feedback?}` |
+| POST | `/runs/:id/approve` | Resume a run waiting on a human `{approved, feedback?}`. Works after a runtime restart |
+| POST | `/runs/:id/cancel` | Stop a RUNNING or WAITING_APPROVAL run `{reason?}`; no-op on finished runs |
 | WS | `/runs` namespace | `join` a run id, receive `run.event` messages |
 
-The gRPC contract lives in [`proto/agentmesh/v1/agent.proto`](proto/agentmesh/v1/agent.proto).
+The gRPC contract lives in [`proto/agentmesh/v1/agent.proto`](proto/agentmesh/v1/agent.proto):
+`ListAgents`, `StartRun` (stream), `ResumeRun` (stream), `GetRun`, `CancelRun`.
+
+Run statuses: `QUEUED`, `RUNNING`, `WAITING_APPROVAL`, `COMPLETED`, `REJECTED`, `FAILED`, `CANCELLED`.
+Event types: `RUN_STARTED`, `NODE_STARTED`, `NODE_FINISHED`, `TOKEN_USAGE`, `INTERRUPT`, `RESUMED`,
+`DONE`, `FAILED`, `LOG`, `CANCELLED`, `BUDGET_EXCEEDED`. See
+[ADR-0006](docs/adr/0006-cancel-budget-recovery.md) for how cancel, budgets and restart recovery work.
 
 ## Free deploy path
 
@@ -213,14 +227,32 @@ Architecture decisions are in [`docs/adr/`](docs/adr/). Who this is for and why 
 
 MVP, version 0.1.0. See [CHANGELOG.md](CHANGELOG.md) for the full history.
 
-Verified: 24 agent-runtime tests, 9 event-bus tests and 11 gateway tests pass offline. The gateway
-and dashboard build and lint cleanly, and all three Docker images build. The gateway talks to the
-Python runtime over real gRPC, and a human approval pause and resume works end to end over gRPC.
-The public demo was checked in a browser at desktop and phone widths.
+Verified: 39 agent-runtime tests, 12 event-bus tests and 23 gateway tests pass offline, including
+resume after a runtime restart, cancellation during a model call, token budgets and idempotent starts.
+The gateway and dashboard build and lint cleanly, and all three Docker images build.
 
-Not yet verified: the full `docker compose up` stack against a real Postgres and RabbitMQ, the
-Kafka adapter against a broker, and calls to a real LLM provider. Authentication and multi-tenancy
-are not built yet.
+Verified on 29 November 2026 against the full `docker compose up` stack (real Postgres + pgvector,
+RabbitMQ, gateway, runtime, dashboard) with `infra/smoke.sh`, first with the stub model and then
+with Groq `openai/gpt-oss-20b`: a reviewer run paused for approval, the `agent-runtime` container
+was restarted, the run was approved and completed with event seq 1..12 contiguous; a waiting run was
+cancelled and then refused approval (409); a writer with a 1-token cap ended with `BUDGET_EXCEEDED`;
+two `POST /runs` with the same `Idempotency-Key` returned one run. The researcher answered with
+pgvector sources on the real model. In a headless browser against the same stack, researcher and
+reviewer runs reach their final status with output shown, approval is reflected in under a
+second, the budget field and the Cancel button work, and the runtime recovers on its own when it
+starts before RabbitMQ. The Cloudflare demo build passes the same browser checks.
+
+```bash
+docker compose -f infra/docker-compose.yml up --build -d
+bash infra/smoke.sh          # prints PASS per scenario, exits non-zero on the first failure
+```
+
+The same smoke test also passed with Gemini `gemini-3.5-flash`, so switching the qualified model is
+one `.env` change (`LLM_PROVIDER`, `LLM_MODEL`) and a runtime restart. Note that Gemini 2.5 model
+ids are no longer served to new keys; list `/v1beta/openai/models` for yours.
+
+Not yet verified: the Kafka adapter against a broker and OpenRouter end to end. Authentication and
+multi-tenancy are not built yet.
 
 ## License
 

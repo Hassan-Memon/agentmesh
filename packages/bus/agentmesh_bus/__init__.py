@@ -8,11 +8,13 @@ contract shared across languages. Keep it boring.
 from .base import Envelope, EventBus, Subscription, topic_matches
 from .factory import build_bus
 from .memory import InMemoryBus
+from .reconnecting import ReconnectingBus
 
 __all__ = [
     "Envelope",
     "EventBus",
     "InMemoryBus",
+    "ReconnectingBus",
     "Subscription",
     "build_bus",
     "topic_matches",

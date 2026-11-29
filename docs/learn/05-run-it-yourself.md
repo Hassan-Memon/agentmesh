@@ -6,7 +6,12 @@ minutes. Start the stack first:
 ```bash
 cp .env.example .env
 docker compose -f infra/docker-compose.yml up --build
+bash infra/smoke.sh        # optional: proves restart recovery, cancel, budget, idempotency
 ```
+
+The runtime container loads the repo-root `.env`. For a real model set `DEMO_MODE=0`,
+`LLM_PROVIDER` and `LLM_MODEL` there (for example `groq` and `openai/gpt-oss-20b`, or `gemini`
+and `gemini-3.5-flash`) and run `docker compose -f infra/docker-compose.yml up -d agent-runtime`.
 
 ## Observe
 
@@ -32,11 +37,26 @@ the `budget` block in the output. Raise it until `dropped` is zero.
 switches `busRelay` to false on `/health`, and the dashboard still updates because the
 gRPC path emits. Start RabbitMQ again and confirm the relay comes back without a restart.
 
+**4b. Start the runtime before the broker.**
+`docker compose stop rabbitmq`, then `docker compose up -d --no-deps agent-runtime`, then
+`docker compose start rabbitmq`. Watch the runtime log go from "unreachable; publishing
+in-process" to "connected; events now go to the broker" with no restart. Read
+`packages/bus/agentmesh_bus/reconnecting.py` and ADR-0007 for why this used to leave the
+dashboard frozen.
+
 **5. Kill the runtime during an approval.**
 Start a `reviewer` run, wait for the approval card, then `docker compose restart
-agent-runtime`. Approve. Expect: it works, because the checkpoint is in Postgres. Now set
-`DATABASE_URL=` for the runtime (in-memory checkpointer), repeat, and watch the approve call
-fail with a clear `FAILED_PRECONDITION`/404. Write down why.
+agent-runtime`. Approve. Expect: it works, and `GET /runs/:id/events` shows seq 1..N with no
+gap, because the runtime rebuilds the run from its Postgres checkpoint and the gateway passes
+`last_seq`. Read `RunEngine.recover()` in `runs/engine.py`. Now set `DATABASE_URL=` for the
+runtime (in-memory checkpointer), repeat, and watch the run end `FAILED` with `NOT_FOUND`.
+Write down why.
+
+**5b. Stop a run and cap its spend.**
+Start a `reviewer` and press **Cancel run** while it waits: the timeline ends with
+"Cancelled", and approving now returns 409. Start a `writer` with a token budget of 50 in the
+form: it ends with "Budget exceeded" before the draft node runs. Read the `except
+asyncio.CancelledError` and `BudgetExceeded` branches of `RunEngine._stream`.
 
 **6. Send duplicates.**
 Publish a copy of an existing event by hand from the RabbitMQ UI (copy a payload from
@@ -69,9 +89,17 @@ start a run. The gateway consumer is RabbitMQ only; write a Kafka consumer in Ne
 `kafkajs` that reuses `fromBusMessage`. Note what you had to change (routing patterns become
 client-side filters) and what you did not (the event shape).
 
-**11. Make `POST /runs` idempotent.**
-Accept an `Idempotency-Key` header, store it on `Run` with a unique index (new Prisma
-migration), and return the existing run on a retry. Add a Jest test.
+**11. Add a dollar budget.**
+Token caps already exist (`maxTotalTokens`). Add a pricing table per model in `llm.py`, sum
+cost alongside tokens in `RunRecord`, and stop a run on `max_cost_usd`. Decide whether to
+check before each model call (needs a token estimate) or after (can overshoot by one call),
+and write it up as an ADR.
+
+**11b. Add a typed tool with an effect ledger.**
+Give the `writer` a `save_draft` tool that writes a file. Make it safe to replay: derive an
+effect id from run id, node and arguments, record it in Postgres before acting, and return
+the stored result if the id already exists. Prove it with a test that kills the runtime after
+the tool ran but before the checkpoint, then resumes.
 
 **12. Add token streaming.**
 Add `"messages"` to the `stream_mode` list in `engine.py`, map token chunks to a new `TOKEN`

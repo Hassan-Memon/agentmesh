@@ -52,6 +52,22 @@ Kafka's model differs: no routing patterns, but a topic is split into partitions
 guaranteed per partition. `kafka.py` uses the routing key as the record key so every event
 of one run lands on the same partition.
 
+## Startup order and reconnection
+
+A broker is a dependency that can be late. Compose's `depends_on: condition: service_healthy`
+only orders `docker compose up`; a Docker Desktop restart or `docker compose restart` starts
+everything at once. The runtime therefore wraps the RabbitMQ bus in `ReconnectingBus`
+(`packages/bus/agentmesh_bus/reconnecting.py`): it tries once, and on failure publishes to an
+in-process bus while a background task retries with capped backoff (1 s doubling to 15 s),
+then switches every publish to the broker. Once connected, aio-pika's `connect_robust`
+handles later broker restarts. Events published while disconnected are not lost to the
+product: the gRPC stream still delivers them to the gateway, which persists them.
+
+The failure this prevents is subtle: the gateway was connected to RabbitMQ, so it switched
+off its direct WebSocket relay and waited for broker events, while the runtime had given up
+on the broker and published nothing. Every run finished, and every dashboard showed
+"Running" forever. ADR-0007.
+
 ## Back-pressure
 
 `channel.prefetch(100)` in the gateway consumer caps unacked messages in flight. If the

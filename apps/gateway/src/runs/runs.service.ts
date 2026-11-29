@@ -12,9 +12,13 @@ import type { GrpcRunEvent } from '../grpc/types';
 import { PrismaService } from '../prisma/prisma.service';
 import { RunsGateway } from '../ws/runs.gateway';
 import { ApproveRunDto } from './dto/approve-run.dto';
+import { CancelRunDto } from './dto/cancel-run.dto';
 import { StartRunDto } from './dto/start-run.dto';
 
 const toJson = (value: unknown): Prisma.InputJsonValue => value as Prisma.InputJsonValue;
+
+const isUniqueViolation = (err: unknown): boolean =>
+  err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
 
 @Injectable()
 export class RunsService {
@@ -30,19 +34,47 @@ export class RunsService {
     private readonly bus: BusState,
   ) {}
 
-  async start(dto: StartRunDto): Promise<Run> {
+  async start(dto: StartRunDto, idempotencyKey?: string): Promise<Run> {
+    const key = idempotencyKey?.trim() || null;
+    if (key) {
+      const existing = await this.prisma.run.findUnique({ where: { idempotencyKey: key } });
+      if (existing) return existing;
+    }
     const id = randomUUID();
-    const run = await this.prisma.run.create({
-      data: {
-        id,
-        agent: dto.agent,
-        input: dto.input,
-        status: RunStatus.QUEUED,
-        metadata: dto.metadata ? toJson(dto.metadata) : Prisma.JsonNull,
-      },
-    });
+    let run: Run;
+    try {
+      run = await this.prisma.run.create({
+        data: {
+          id,
+          agent: dto.agent,
+          input: dto.input,
+          status: RunStatus.QUEUED,
+          metadata: dto.metadata ? toJson(dto.metadata) : Prisma.JsonNull,
+          idempotencyKey: key,
+        },
+      });
+    } catch (err) {
+      // Two requests with the same key raced past the lookup: the unique index decides,
+      // and the loser returns the winner's run.
+      if (key && isUniqueViolation(err)) {
+        const winner = await this.prisma.run.findUnique({ where: { idempotencyKey: key } });
+        if (winner) return winner;
+      }
+      throw err;
+    }
     // Fire and forget: the HTTP response returns immediately; progress flows over WebSocket.
-    this.track(this.consume(id, this.grpc.startRun({ run_id: id, agent: dto.agent, input: dto.input, metadata: dto.metadata ?? {} })));
+    this.track(
+      this.consume(
+        id,
+        this.grpc.startRun({
+          run_id: id,
+          agent: dto.agent,
+          input: dto.input,
+          metadata: dto.metadata ?? {},
+          max_total_tokens: dto.maxTotalTokens ?? 0,
+        }),
+      ),
+    );
     return run;
   }
 
@@ -51,6 +83,9 @@ export class RunsService {
     if (run.status !== RunStatus.WAITING_APPROVAL) {
       throw new ConflictException(`run ${id} is ${run.status}, not WAITING_APPROVAL`);
     }
+    // The runtime may have restarted since the run paused. It rebuilds the run from its
+    // checkpoint, and `last_seq` lets it continue event numbering where our log stops.
+    const lastSeq = await this.events.lastSeq(id);
     const updated = await this.prisma.run.update({
       where: { id },
       data: { status: RunStatus.RUNNING, interrupt: Prisma.JsonNull },
@@ -63,10 +98,40 @@ export class RunsService {
           approved: dto.approved,
           feedback: dto.feedback ?? '',
           resume_payload_json: dto.payload ? JSON.stringify(dto.payload) : '',
+          last_seq: lastSeq,
         }),
       ),
     );
     return updated;
+  }
+
+  /**
+   * Stop a run. RUNNING: the runtime cancels the in-flight node and the open stream delivers
+   * the CANCELLED event. WAITING_APPROVAL: nothing is streaming, so the status is written here
+   * and the runtime is told so its view (and the bus) agree. Terminal runs are returned as-is.
+   */
+  async cancel(id: string, dto: CancelRunDto = {}): Promise<Run> {
+    const run = await this.get(id);
+    const terminal: RunStatus[] = [RunStatus.COMPLETED, RunStatus.FAILED, RunStatus.REJECTED, RunStatus.CANCELLED];
+    if (terminal.includes(run.status)) return run;
+    const reason = dto.reason ?? '';
+    try {
+      await this.grpc.cancelRun({ run_id: id, reason });
+    } catch (err) {
+      const message = (err as Error).message ?? String(err);
+      // NOT_FOUND: the runtime has no record and no checkpoint (in-memory checkpointer and
+      // a restart). Nothing can be running, so cancelling on our side is still truthful.
+      if (!/NOT_FOUND/.test(message)) throw err;
+      this.logger.warn(`runtime has no run ${id} (${message}); marking CANCELLED locally`);
+    }
+    if (run.status === RunStatus.RUNNING) {
+      // The stream consumer will persist CANCELLED when the event arrives.
+      return run;
+    }
+    return this.prisma.run.update({
+      where: { id },
+      data: { status: RunStatus.CANCELLED, interrupt: Prisma.JsonNull, error: reason || null },
+    });
   }
 
   async get(id: string): Promise<Run> {
@@ -135,7 +200,20 @@ export class RunsService {
         break;
       }
       case 'FAILED':
-        data = { status: RunStatus.FAILED, error: String(event.payload['error'] ?? 'unknown error') };
+      case 'BUDGET_EXCEEDED':
+        data = {
+          status: RunStatus.FAILED,
+          error: String(event.payload['error'] ?? 'unknown error'),
+          usage: event.usage ? toJson(event.usage) : undefined,
+        };
+        break;
+      case 'CANCELLED':
+        data = {
+          status: RunStatus.CANCELLED,
+          interrupt: Prisma.JsonNull,
+          error: typeof event.payload['reason'] === 'string' && event.payload['reason'] ? String(event.payload['reason']) : null,
+          usage: event.usage ? toJson(event.usage) : undefined,
+        };
         break;
       default:
         return;

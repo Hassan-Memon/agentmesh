@@ -17,7 +17,9 @@ export type RunEventType =
   | 'RESUMED'
   | 'DONE'
   | 'FAILED'
-  | 'LOG';
+  | 'LOG'
+  | 'CANCELLED'
+  | 'BUDGET_EXCEEDED';
 
 export type GrpcRunStatus =
   | 'RUN_STATUS_UNSPECIFIED'
@@ -26,7 +28,8 @@ export type GrpcRunStatus =
   | 'RUN_STATUS_WAITING_APPROVAL'
   | 'RUN_STATUS_COMPLETED'
   | 'RUN_STATUS_FAILED'
-  | 'RUN_STATUS_REJECTED';
+  | 'RUN_STATUS_REJECTED'
+  | 'RUN_STATUS_CANCELLED';
 
 export interface TokenUsage {
   prompt_tokens: number;
@@ -51,6 +54,8 @@ export interface StartRunRequest {
   agent: string;
   input: string;
   metadata?: Record<string, string>;
+  /** Hard cap on total tokens for the run; 0 = runtime default. */
+  max_total_tokens?: number;
 }
 
 export interface ResumeRunRequest {
@@ -58,10 +63,17 @@ export interface ResumeRunRequest {
   approved: boolean;
   feedback?: string;
   resume_payload_json?: string;
+  /** Highest seq already persisted, so a restarted runtime keeps numbering. */
+  last_seq?: number;
 }
 
 export interface GetRunRequest {
   run_id: string;
+}
+
+export interface CancelRunRequest {
+  run_id: string;
+  reason?: string;
 }
 
 export interface GetRunResponse {
@@ -94,6 +106,7 @@ export interface AgentServiceClient {
   StartRun(request: StartRunRequest): ClientReadableStream<GrpcRunEvent>;
   ResumeRun(request: ResumeRunRequest): ClientReadableStream<GrpcRunEvent>;
   GetRun(request: GetRunRequest, callback: UnaryCallback<GetRunResponse>): void;
+  CancelRun(request: CancelRunRequest, callback: UnaryCallback<GetRunResponse>): void;
   waitForReady(deadline: Date | number, callback: (error?: Error) => void): void;
   close(): void;
 }

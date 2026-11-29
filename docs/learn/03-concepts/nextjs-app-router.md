@@ -72,6 +72,13 @@ Only variables prefixed `NEXT_PUBLIC_` reach the browser bundle, and they are in
 build time. That is why the Dockerfile passes `NEXT_PUBLIC_GATEWAY_URL` as a build arg and
 why Vercel needs it set before building.
 
+Server components run on the server, so "where is the gateway" has two answers. In Compose,
+the browser reaches it at `http://localhost:4000` (the published port), but the dashboard
+container's own `localhost` is itself. `lib/api.ts` therefore uses `GATEWAY_INTERNAL_URL`
+(`http://gateway:4000`) when `typeof window === 'undefined'`, read at request time so one image
+works anywhere, and falls back to the public URL for `npm run dev`. Without it every
+server-rendered page showed "Gateway not reachable" while the gateway was healthy.
+
 ## Deployment shape
 
 `next.config.ts` sets `output: 'standalone'`, producing a self-contained `server.js` in
