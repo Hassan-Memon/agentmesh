@@ -10,9 +10,13 @@ or free tiers.
 ![python](https://img.shields.io/badge/python-3.12%2B-3776AB)
 ![node](https://img.shields.io/badge/node-22-339933)
 
+**Verified end to end:** 8 scenarios on real Postgres, pgvector and RabbitMQ, passing with two
+model providers (Groq and Gemini), including a runtime restart while a write waits for approval.
+[Details](#status).
+
 > **Live demo: [agentmesh.hassan-memon.workers.dev](https://agentmesh.hassan-memon.workers.dev).**
-> The dashboard runs with a simulated backend inside your browser. Start a run, watch every step
-> stream in, then approve or reject the reviewer agent. To run the real services, follow the
+> The dashboard runs with a simulated backend inside your browser. Start an `engineer` run, watch
+> it call tools, and approve the exact write it asks for. To run the real services, follow the
 > [Quickstart](#quickstart-no-api-keys-needed).
 
 ## Why
@@ -98,7 +102,40 @@ flowchart LR
   C --> P
 ```
 
-### A run, end to end
+### A tool-using run with an approved write
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant U as Dashboard
+  participant GW as Gateway (Nest)
+  participant RT as Runtime (engineer agent)
+  participant T as Tool executor
+  participant PG as Postgres
+
+  U->>GW: POST /runs {agent: "engineer", input}
+  GW->>RT: StartRun  [server stream]
+  RT->>RT: think: model asks for calculator + knowledge_search
+  RT->>T: calculator(expression)
+  T-->>RT: 25.010004 (deterministic, no model call)
+  RT->>T: knowledge_search(query)
+  T-->>RT: passages with source, heading, score above the floor
+  RT->>RT: think: model asks for record_note
+  RT-->>GW: INTERRUPT {kind: tool_approval, tool_calls: [record_note + args]}
+  GW-->>U: approval card shows the exact arguments
+  Note over RT,PG: the runtime may restart here: the run is in the checkpoint
+  U->>GW: POST /runs/:id/approve {approved: true}
+  GW->>RT: ResumeRun
+  RT->>T: record_note(args) with idempotency key = hash(run, tool, args)
+  T->>PG: INSERT ... ON CONFLICT (idempotency_key) DO NOTHING
+  PG-->>T: one row (a replay or retry gets the same row back)
+  RT->>RT: think: final answer with citations
+  RT-->>GW: DONE {answer, tool_calls, sources}
+  GW-->>U: evidence table and sources
+```
+
+<details>
+<summary><strong>The event path of a basic approval run</strong> (gRPC stream, RabbitMQ, WebSocket, Postgres)</summary>
 
 ```mermaid
 sequenceDiagram
@@ -132,37 +169,7 @@ sequenceDiagram
   GW-->>U: ws "run.event" DONE
 ```
 
-### A tool-using run with an approved write
-
-```mermaid
-sequenceDiagram
-  autonumber
-  participant U as Dashboard
-  participant GW as Gateway (Nest)
-  participant RT as Runtime (engineer agent)
-  participant T as Tool executor
-  participant PG as Postgres
-
-  U->>GW: POST /runs {agent: "engineer", input}
-  GW->>RT: StartRun  [server stream]
-  RT->>RT: think: model asks for calculator + knowledge_search
-  RT->>T: calculator(expression)
-  T-->>RT: 25.010004 (deterministic, no model call)
-  RT->>T: knowledge_search(query)
-  T-->>RT: passages with source, heading, score above the floor
-  RT->>RT: think: model asks for record_note
-  RT-->>GW: INTERRUPT {kind: tool_approval, tool_calls: [record_note + args]}
-  GW-->>U: approval card shows the exact arguments
-  Note over RT,PG: the runtime may restart here: the run is in the checkpoint
-  U->>GW: POST /runs/:id/approve {approved: true}
-  GW->>RT: ResumeRun
-  RT->>T: record_note(args) with idempotency key = hash(run, tool, args)
-  T->>PG: INSERT ... ON CONFLICT (idempotency_key) DO NOTHING
-  PG-->>T: one row (a replay or retry gets the same row back)
-  RT->>RT: think: final answer with citations
-  RT-->>GW: DONE {answer, tool_calls, sources}
-  GW-->>U: evidence table and sources
-```
+</details>
 
 ## Repository layout
 
@@ -300,8 +307,7 @@ Next, gRPC and message brokers for the first time:
 1. [Architecture walkthrough](docs/learn/01-architecture-walkthrough.md)
 2. [System design trade-offs](docs/learn/02-system-design-tradeoffs.md)
 3. [Concepts](docs/learn/03-concepts/) (gRPC, brokers, Nest DI, App Router, WebSockets vs SSE vs WebRTC, Prisma, Docker multi-stage, LangGraph interrupts, pgvector HNSW, context budgeting)
-4. [Interview talk track](docs/learn/04-interview-talk-track.md)
-5. [Run it yourself](docs/learn/05-run-it-yourself.md)
+4. [Run it yourself](docs/learn/05-run-it-yourself.md)
 
 Architecture decisions are in [`docs/adr/`](docs/adr/). Who this is for and why it wins is in
 [`docs/positioning.md`](docs/positioning.md).
@@ -310,35 +316,27 @@ Architecture decisions are in [`docs/adr/`](docs/adr/). Who this is for and why 
 
 MVP, version 0.1.0. See [CHANGELOG.md](CHANGELOG.md) for the full history.
 
-Verified offline: 96 agent-runtime tests (1 more, the local-embedding-model gate, is opt-in),
-12 event-bus tests and 31 gateway tests, including resume after a runtime restart, cancellation
-during a model call, token budgets, idempotent starts, the tool executor, exactly-once writes and
-the retrieval evaluation gate. The gateway and dashboard build and lint cleanly, and all three
-Docker images build.
+| Check | Result |
+| --- | --- |
+| Offline tests | 96 agent-runtime (plus 1 opt-in gate on the local embedding model), 12 event-bus, 31 gateway |
+| Builds | Gateway and dashboard lint and build cleanly; all three Docker images build |
+| End to end, Groq `openai/gpt-oss-20b` | All 8 scenarios below pass (29 November 2026) |
+| End to end, Gemini `gemini-3.5-flash-lite` | All 8 pass, as 1-4 and 5-8 in two runs (the free tier allows 20 requests per model per day) |
+| Browser | Knowledge page and a full `engineer` run driven in a headless browser, no console errors |
 
-Verified on 29 November 2026 against the full `docker compose up` stack (real Postgres +
-pgvector, RabbitMQ, gateway, runtime with the local embedding model, dashboard) with
-`infra/smoke.sh`, which runs 8 scenarios and passed in full with Groq `openai/gpt-oss-20b`:
+The end-to-end test is `infra/smoke.sh`, run against the full `docker compose up` stack: real
+Postgres with pgvector, RabbitMQ, gateway, runtime with the local embedding model, dashboard.
 
-1. A reviewer run paused for approval, the `agent-runtime` container was restarted, the run was
-   approved and completed with event seq 1..12 contiguous.
-2. A waiting run was cancelled and then refused approval (409).
-3. A writer with a 1-token cap ended with `BUDGET_EXCEEDED`.
-4. Two `POST /runs` with the same `Idempotency-Key` returned one run.
-5. Ingesting a document gave `inserted`, then `unchanged`, then `replaced` after an edit; search
-   returned the edited text first with its source; an off-topic question returned no hits; a
-   50,001-character document and an 8,001-character run input were rejected.
-6. The `engineer` agent called the calculator (25.010004), paused before `record_note`, the
-   runtime was restarted while it waited, the write was approved, and Postgres holds exactly one
-   note for the run, with event seq 1..22 contiguous.
-7. Cancelling while a write waited for approval wrote nothing.
-8. A 1-token cap stopped the engineer before any tool ran.
-
-In a headless browser against the same stack, the Knowledge page searches, shows the
-off-topic notice and lists tools and limits, and an engineer run shows tool calls in the
-timeline, the `record_note` arguments on the approval card, and the cited answer with its
-evidence table, with no console errors. The demo task paused for approval with the right value
-in 3 of 3 further runs.
+| # | Scenario | What is checked |
+| --- | --- | --- |
+| 1 | Restart recovery | A reviewer run pauses for approval, the runtime container is restarted, the run is approved and completes; event seq 1..12 has no gap |
+| 2 | Cancellation | A waiting run is cancelled; approving it afterwards returns 409 |
+| 3 | Token budget | A writer with a 1-token cap ends with `BUDGET_EXCEEDED` |
+| 4 | Idempotent start | Two `POST /runs` with the same `Idempotency-Key` return one run |
+| 5 | Knowledge API | Ingest gives `inserted`, `unchanged`, then `replaced` after an edit; search returns the edited text with its source; an off-topic question returns nothing; oversized inputs are rejected |
+| 6 | Tools with a restart | The `engineer` calculates (25.010004), pauses before `record_note`, the runtime is restarted, the write is approved; Postgres holds exactly one note; event seq 1..22 has no gap |
+| 7 | Tools with cancel | Cancelling while a write waits for approval writes nothing |
+| 8 | Tools with a budget | A 1-token cap stops the engineer before any tool runs |
 
 ```bash
 docker compose -f infra/docker-compose.yml up --build -d
@@ -346,17 +344,15 @@ python infra/ingest_docs.py  # index docs/ (safe to repeat)
 bash infra/smoke.sh          # prints PASS per scenario, exits non-zero on the first failure
 ```
 
-The same 8 scenarios also passed with Gemini (`gemini-3.5-flash-lite`; 1-4 and 5-8 in two runs
-because the free tier allows only 20 requests per model per day), so switching the qualified
-model is one `.env` change (`LLM_PROVIDER`, `LLM_MODEL`) and a runtime restart. Gemini exposed a
-real bug the first model could not: its tool calls carry a `thought_signature` that must be sent
-back, which `langchain-openai` drops; the Gemini adapter now round-trips it (ADR-0008). Gemini
-2.5 model ids are no longer served to new keys; list `/v1beta/openai/models` for yours.
+Switching the model is one `.env` change (`LLM_PROVIDER`, `LLM_MODEL`) and a runtime restart.
+Running the same suite on the second provider found a real bug the first could not: Gemini's
+tool calls carry a `thought_signature` that must be sent back, and `langchain-openai` drops it.
+The Gemini adapter now round-trips it
+([ADR-0008](docs/adr/0008-typed-tools-approval-and-exactly-once-effects.md)).
 
-Not yet verified: the Kafka adapter against a broker and OpenRouter end to end. Not built yet:
-authentication and multi-tenancy, delegation from a lead agent to specialist agents, and hybrid
-(keyword plus vector) retrieval. The public Cloudflare demo simulates the Knowledge page in the
-browser but does not include the `engineer` agent.
+**Not yet verified:** the Kafka adapter against a broker, and OpenRouter end to end.
+**Not built yet:** authentication and multi-tenancy, delegation from a lead agent to specialist
+agents, and hybrid (keyword plus vector) retrieval. See the roadmap.
 
 ## Roadmap
 
@@ -367,7 +363,3 @@ in [docs/roadmap.md](docs/roadmap.md).
 ## License
 
 Apache-2.0. Copyright 2026 Hassan Memon.
-
-## Curriculum
-
-A cross-product course on architecture, system design, market worth, marketing, selling and job hunting lives in [docs/curriculum](docs/curriculum/00-README.md).
