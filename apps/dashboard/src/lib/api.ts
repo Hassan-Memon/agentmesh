@@ -10,10 +10,24 @@ import type { Agent, Run, RunEvent } from './types';
 export { ApiError } from './errors';
 export { DEMO_MODE } from './demo/flag';
 
+/** The gateway as the browser sees it (REST from client components, and the WebSocket). */
 export const GATEWAY_URL = (process.env.NEXT_PUBLIC_GATEWAY_URL ?? 'http://localhost:4000').replace(/\/$/, '');
 
+/**
+ * The gateway as the Next.js server sees it. Inside Docker, `localhost` is the dashboard
+ * container itself, so server components need the service name (GATEWAY_INTERNAL_URL,
+ * e.g. http://gateway:4000). Read at request time, so one image works in any network.
+ * Falls back to the public URL for `npm run dev` on a laptop.
+ */
+function baseUrl(): string {
+  if (typeof window === 'undefined' && process.env.GATEWAY_INTERNAL_URL) {
+    return process.env.GATEWAY_INTERNAL_URL.replace(/\/$/, '');
+  }
+  return GATEWAY_URL;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${GATEWAY_URL}${path}`, {
+  const res = await fetch(`${baseUrl()}${path}`, {
     ...init,
     headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) },
     // Server components must not cache run data; it changes every second.

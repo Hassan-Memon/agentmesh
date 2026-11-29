@@ -35,6 +35,10 @@ All notable changes to AgentMesh are recorded here. The format follows
   file), so API keys and `DEMO_MODE=0` were silently ignored. The runtime service now loads
   `../.env` with `env_file`, and the `environment` block no longer repeats those variables, which
   would have overridden the file with empty defaults.
+- The Compose dashboard showed "Gateway not reachable" on every page: server components fetched
+  `http://localhost:4000`, which inside the dashboard container is the dashboard itself. Server-side
+  requests now use `GATEWAY_INTERNAL_URL` (set to `http://gateway:4000` in Compose); the browser
+  keeps using `NEXT_PUBLIC_GATEWAY_URL`.
 
 ## [0.1.0] - 2026-11-10
 
