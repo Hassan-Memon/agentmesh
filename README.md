@@ -241,9 +241,12 @@ docker compose -f infra/docker-compose.yml up --build -d
 bash infra/smoke.sh          # prints PASS per scenario, exits non-zero on the first failure
 ```
 
-Not yet verified: the Kafka adapter against a broker, Gemini and OpenRouter end to end (the adapter
-is the same OpenAI-compatible client as Groq, but each model id must exist for your key).
-Authentication and multi-tenancy are not built yet.
+The same smoke test also passed with Gemini `gemini-3.5-flash`, so switching the qualified model is
+one `.env` change (`LLM_PROVIDER`, `LLM_MODEL`) and a runtime restart. Note that Gemini 2.5 model
+ids are no longer served to new keys; list `/v1beta/openai/models` for yours.
+
+Not yet verified: the Kafka adapter against a broker and OpenRouter end to end. Authentication and
+multi-tenancy are not built yet.
 
 ## License
 

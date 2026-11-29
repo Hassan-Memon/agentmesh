@@ -23,7 +23,8 @@ All notable changes to AgentMesh are recorded here. The format follows
 - 14 runtime tests (`tests/test_durability.py`), 2 gRPC tests and 12 gateway tests for the above.
 
 - `infra/smoke.sh`: end-to-end check of restart recovery, cancel, budget and idempotency against
-  the running Compose stack. Verified with the stub model and with Groq.
+  the running Compose stack. Verified with the stub model, Groq `openai/gpt-oss-20b` and Gemini
+  `gemini-3.5-flash`.
 
 ### Changed
 - Prisma migration `20261129000000_cancel_and_idempotency` adds `CANCELLED` to `RunStatus` and
