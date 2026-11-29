@@ -132,16 +132,49 @@ sequenceDiagram
   GW-->>U: ws "run.event" DONE
 ```
 
+### A tool-using run with an approved write
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant U as Dashboard
+  participant GW as Gateway (Nest)
+  participant RT as Runtime (engineer agent)
+  participant T as Tool executor
+  participant PG as Postgres
+
+  U->>GW: POST /runs {agent: "engineer", input}
+  GW->>RT: StartRun  [server stream]
+  RT->>RT: think: model asks for calculator + knowledge_search
+  RT->>T: calculator(expression)
+  T-->>RT: 25.010004 (deterministic, no model call)
+  RT->>T: knowledge_search(query)
+  T-->>RT: passages with source, heading, score above the floor
+  RT->>RT: think: model asks for record_note
+  RT-->>GW: INTERRUPT {kind: tool_approval, tool_calls: [record_note + args]}
+  GW-->>U: approval card shows the exact arguments
+  Note over RT,PG: the runtime may restart here: the run is in the checkpoint
+  U->>GW: POST /runs/:id/approve {approved: true}
+  GW->>RT: ResumeRun
+  RT->>T: record_note(args) with idempotency key = hash(run, tool, args)
+  T->>PG: INSERT ... ON CONFLICT (idempotency_key) DO NOTHING
+  PG-->>T: one row (a replay or retry gets the same row back)
+  RT->>RT: think: final answer with citations
+  RT-->>GW: DONE {answer, tool_calls, sources}
+  GW-->>U: evidence table and sources
+```
+
 ## Repository layout
 
 ```
 apps/gateway            Nest.js 11 REST + Socket.IO gateway, gRPC client, Prisma, RabbitMQ consumer
-apps/dashboard          Next.js 15 App Router dashboard (agents, runs, live timeline, HITL)
-services/agent-runtime  Python gRPC server hosting LangGraph agents, memory, run engine
+apps/dashboard          Next.js 15 App Router dashboard (agents, runs, live timeline, HITL, knowledge page)
+services/agent-runtime  Python gRPC server: LangGraph agents, typed tools, knowledge service, run engine,
+                        retrieval evaluation (agentmesh_runtime/{agents,tools,memory,runs,evals})
 packages/bus            Python event-bus abstraction (in-memory, RabbitMQ, Kafka, reconnecting wrapper)
 proto/agentmesh/v1      agent.proto: the contract between gateway and runtime
-infra/                  docker-compose.yml, Postgres init, smoke.sh (end-to-end check)
-docs/                   ADRs, positioning, deploy guide, docs/learn teaching track
+infra/                  docker-compose.yml, Postgres init, smoke.sh (8 end-to-end scenarios), ingest_docs.py
+docs/                   ADRs, evaluation report, roadmap, positioning, deploy guide, docs/learn teaching track
 ```
 
 ## Quickstart (no API keys needed)
@@ -324,6 +357,12 @@ Not yet verified: the Kafka adapter against a broker and OpenRouter end to end. 
 authentication and multi-tenancy, delegation from a lead agent to specialist agents, and hybrid
 (keyword plus vector) retrieval. The public Cloudflare demo simulates the Knowledge page in the
 browser but does not include the `engineer` agent.
+
+## Roadmap
+
+The limits that are built in on purpose today (per-step approval, content-keyed idempotency,
+single-process cancel, no authentication, a small golden set) and the order to remove them are
+in [docs/roadmap.md](docs/roadmap.md).
 
 ## License
 

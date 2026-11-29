@@ -24,7 +24,20 @@ import {
   type Tool,
 } from '../types';
 import { demoIngest, demoKnowledgeStats, demoSearch, DEMO_TOOLS } from './knowledge';
-import { DEMO_AGENTS, researcherNodes, reviewerReview, SEED_INPUTS, summarizeUpdate, writerNodes, type NodeResult } from './data';
+import {
+  APPROVAL_QUESTION,
+  DEMO_AGENTS,
+  engineerData,
+  researcherNodes,
+  reviewerReview,
+  SEED_INPUTS,
+  summarizeUpdate,
+  TOOL_STEPS_LIMIT,
+  writerNodes,
+  type DemoToolCall,
+  type EngineerData,
+  type NodeResult,
+} from './data';
 
 const STORAGE_KEY = 'agentmesh-demo-v1';
 const AGENT_NAME = /^[a-z][a-z0-9_-]{1,63}$/;
@@ -204,6 +217,7 @@ function startPlan(run: Run, now: number): Pending[] {
   if (run.agent === 'researcher') ({ nodes, output } = researcherNodes(run.input));
   else if (run.agent === 'writer') ({ nodes, output } = writerNodes(run.input));
   else if (run.agent === 'reviewer') nodes = [];
+  else if (run.agent === 'engineer') return engineerStartPlan(run, plan);
   else return [];
 
   plan.add(350, 'RUN_STARTED', '', { input: preview(run.input) });
@@ -226,6 +240,7 @@ function startPlan(run: Run, now: number): Pending[] {
 
 function resumePlan(run: Run, history: RunEvent[], decision: { approved: boolean; feedback: string }, now: number): Pending[] {
   const plan = new Planner(now);
+  if (run.agent === 'engineer') return engineerResumePlan(run, decision, plan);
   const interrupt = [...history].reverse().find((e) => e.type === 'INTERRUPT');
   const review = (interrupt?.payload.review as Record<string, unknown> | undefined) ?? {};
   const output = {
@@ -239,6 +254,111 @@ function resumePlan(run: Run, history: RunEvent[], decision: { approved: boolean
   plan.node({ node: 'human_approval', update: { approval: { ...decision } }, usage: null, durationMs: 3 });
   plan.node({ node: 'finalize', update: { output }, usage: null, durationMs: 1 });
   plan.add(80, 'DONE', '', { output, status: decision.approved ? 'COMPLETED' : 'REJECTED' });
+  return plan.events;
+}
+
+// ---------------------------------------------------------------------------- engineer plans
+// Mirror of agents/engineer.py: think -> act (tool calls) -> think ..., with the approval
+// interrupt before any write executes, and TOOL_CALL / TOOL_RESULT events from tools/base.py.
+
+function toolSummary(c: DemoToolCall): Record<string, unknown> {
+  const preview = c.ok ? JSON.stringify(c.data) : c.error;
+  return {
+    tool: c.tool,
+    ok: c.ok,
+    duration_ms: c.durationMs,
+    attempts: 1,
+    deduplicated: false,
+    error: c.error,
+    preview: preview.length <= 300 ? preview : preview.slice(0, 297) + '...',
+  };
+}
+
+function toolLogEntry(c: DemoToolCall): Record<string, unknown> {
+  return { call_id: c.callId, args: c.args, ...toolSummary(c) };
+}
+
+/** One `act` node: the tool calls of a round, as the runtime emits them. */
+function actRound(plan: Planner, calls: DemoToolCall[], approved: boolean | null, step: number, contextCount: number) {
+  plan.add(20, 'NODE_STARTED', 'act', {});
+  let ms = 0;
+  for (const c of calls) {
+    const sideEffect = c.tool === 'record_note';
+    plan.add(5, 'TOOL_CALL', 'act', { tool: c.tool, call_id: c.callId, args: c.args, side_effect: sideEffect, approved: sideEffect ? approved : null });
+    plan.add(c.durationMs, 'TOOL_RESULT', 'act', { call_id: c.callId, ...toolSummary(c) });
+    ms += c.durationMs + 5;
+  }
+  plan.add(2, 'NODE_FINISHED', 'act', {
+    duration_ms: Number((ms + 0.6).toFixed(1)),
+    summary: { tool_log: `${calls.length} item(s)`, tool_steps: String(step), context: `${contextCount} item(s)` },
+  });
+}
+
+function engineerOutput(e: EngineerData, decision: { approved: boolean; feedback: string } | null, steps: number): Record<string, unknown> {
+  const log = e.readCalls.map(toolLogEntry);
+  if (e.note && decision) {
+    log.push(toolLogEntry(noteCall(e, decision)));
+  }
+  return {
+    answer: e.answer(decision),
+    tool_calls: log,
+    sources: e.sources,
+    tool_steps: steps,
+    tool_steps_limit: TOOL_STEPS_LIMIT,
+    final_answer_by_model: true,
+  };
+}
+
+function noteCall(e: EngineerData, decision: { approved: boolean; feedback: string }): DemoToolCall {
+  const note = e.note!;
+  if (!decision.approved) {
+    const feedback = decision.feedback.trim();
+    return { callId: 'stub_record_note_3_0', tool: 'record_note', args: note, ok: false, data: {}, error: 'rejected by the human reviewer' + (feedback ? `: ${feedback}` : ''), durationMs: 0.1 };
+  }
+  return {
+    callId: 'stub_record_note_3_0',
+    tool: 'record_note',
+    args: note,
+    ok: true,
+    data: { note_id: e.noteId, title: note.title, created: true, deduplicated: false, indexed: true, source: `note://${e.noteId}` },
+    error: '',
+    durationMs: 48,
+  };
+}
+
+function engineerStartPlan(run: Run, plan: Planner): Pending[] {
+  const e = engineerData(run.input);
+  const contextCount = e.sources.length;
+  plan.add(350, 'RUN_STARTED', '', { input: preview(run.input) });
+  // Round 1: the model asks for the read-only tools; they run without approval.
+  plan.node({ node: 'think', update: {}, usage: e.thinkUsage[0]!, durationMs: 1100 });
+  actRound(plan, e.readCalls, null, 1, contextCount);
+  if (e.note) {
+    // Round 2: the model asks for record_note. act validates it and interrupts before running anything.
+    plan.node({ node: 'think', update: {}, usage: e.thinkUsage[1]!, durationMs: 700 });
+    plan.add(20, 'NODE_STARTED', 'act', {});
+    plan.add(10, 'INTERRUPT', 'act', {
+      kind: 'tool_approval',
+      node: 'act',
+      question: APPROVAL_QUESTION,
+      tool_calls: [{ id: 'stub_record_note_3_0', name: 'record_note', args: e.note }],
+    });
+    return plan.events;
+  }
+  const output = engineerOutput(e, null, 1);
+  plan.node({ node: 'think', update: { output }, usage: e.thinkUsage[2]!, durationMs: 900 });
+  plan.add(90, 'DONE', '', { output, status: 'COMPLETED' });
+  return plan.events;
+}
+
+function engineerResumePlan(run: Run, decision: { approved: boolean; feedback: string }, plan: Planner): Pending[] {
+  const e = engineerData(run.input);
+  plan.add(300, 'RESUMED', '', { ...decision });
+  // LangGraph replays `act` from its first line; this time interrupt() returns the decision.
+  actRound(plan, e.note ? [noteCall(e, decision)] : [], decision.approved, 2, e.sources.length);
+  const output = engineerOutput(e, decision, 2);
+  plan.node({ node: 'think', update: { output }, usage: e.thinkUsage[2]!, durationMs: 1300 });
+  plan.add(80, 'DONE', '', { output, status: 'COMPLETED' });
   return plan.events;
 }
 
@@ -411,6 +531,11 @@ function seed(now: number): State {
     after: 3 * MIN,
   });
   replay('5be7a9d1-2f83-4c06-b1e4-9d0a6c5f7e28', 'reviewer', SEED_INPUTS.reviewerWaiting, 6 * MIN);
+  replay('7d2c4e91-5b3a-4f08-9c6d-1e8f3a7b2c54', 'engineer', SEED_INPUTS.engineer, 22 * MIN, {
+    approved: true,
+    feedback: 'Value matches the hand calculation.',
+    after: 2 * MIN,
+  });
   return s;
 }
 

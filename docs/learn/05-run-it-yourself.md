@@ -72,7 +72,7 @@ Revert. Lesson: proto changes need coordinated deploys unless they are additive.
 
 ## Extend
 
-**8. Add a fourth agent.**
+**8. Add a fifth agent.**
 Create `agents/summarizer.py` with one node that calls `ask()`, register it in
 `registry.py`, add a test in `tests/test_agents.py`. No gateway or dashboard changes should
 be needed; confirm it appears on `/agents` and in the new-run form.
@@ -95,11 +95,19 @@ cost alongside tokens in `RunRecord`, and stop a run on `max_cost_usd`. Decide w
 check before each model call (needs a token estimate) or after (can overshoot by one call),
 and write it up as an ADR.
 
-**11b. Add a typed tool with an effect ledger.**
-Give the `writer` a `save_draft` tool that writes a file. Make it safe to replay: derive an
-effect id from run id, node and arguments, record it in Postgres before acting, and return
-the stored result if the id already exists. Prove it with a test that kills the runtime after
-the tool ran but before the checkpoint, then resumes.
+**11b. Add a second tool that writes.**
+`record_note` is the reference: an idempotency key from run id, tool and arguments, and an
+insert with `ON CONFLICT DO NOTHING` (`tools/notes.py`, ADR-0008). Add a `save_draft` tool
+that writes a file, with `side_effect=True` and `requires_approval=True`, and make it exactly
+once the same way: write a ledger row keyed by `ctx.idempotency_key` in the same transaction
+as the file, and return the stored result when the key already exists. Prove it the way
+`tests/test_engineer.py` does: resume on a second engine after an interrupt, then execute the
+same call again and check `deduplicated` is true and there is one file.
+
+**11c. Approve per call.**
+Two writes in one round share one Approve today. Follow step 1 of `docs/roadmap.md`: a
+`decisions` map in the resume payload, looked up per call id in `act`, one toggle per call on
+the approval card. The gateway needs no change (`ApproveRunDto.payload` is already there).
 
 **12. Add token streaming.**
 Add `"messages"` to the `stream_mode` list in `engine.py`, map token chunks to a new `TOKEN`

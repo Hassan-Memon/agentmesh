@@ -35,6 +35,12 @@ All notable changes to AgentMesh are recorded here. The format follows
   gained four scenarios: knowledge API, tools with restart recovery and an exactly-one-note
   check in Postgres, tools with cancellation, tools with a token budget.
 
+### Added (docs)
+- `docs/roadmap.md`: the five known limits and the order to remove them.
+- README: a sequence diagram for a tool-using run with an approved write.
+- The browser demo (Cloudflare) now simulates the `engineer` agent: tool calls, the approval
+  card with the exact `record_note` arguments, and the evidence table.
+
 ### Changed
 - Semantic memory uses a connection pool instead of one connection, and embedding runs in a
   worker thread, so a long ingest no longer stalls other runs' event streams.
