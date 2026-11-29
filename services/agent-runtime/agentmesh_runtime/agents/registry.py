@@ -18,7 +18,10 @@ from ..config import Settings
 if TYPE_CHECKING:
     from langgraph.graph import StateGraph
 
+    from ..memory.knowledge import KnowledgeService
     from ..memory.store import SemanticMemory
+    from ..tools.base import ToolExecutor, ToolRegistry
+    from ..tools.notes import NotesStore
 
 
 @dataclass(slots=True)
@@ -28,6 +31,25 @@ class AgentDeps:
     settings: Settings
     model: BaseChatModel
     memory: SemanticMemory
+    # Everything below is derived from the three fields above when not given, so a test can
+    # still build deps from (settings, model, memory) alone.
+    knowledge: KnowledgeService = None  # type: ignore[assignment]
+    notes: NotesStore = None  # type: ignore[assignment]
+    tools: ToolRegistry = None  # type: ignore[assignment]
+    executor: ToolExecutor = None  # type: ignore[assignment]
+
+    def __post_init__(self) -> None:
+        from ..memory.knowledge import KnowledgeService
+        from ..tools import InMemoryNotesStore, ToolExecutor, default_registry
+
+        if self.knowledge is None:
+            self.knowledge = KnowledgeService(self.memory, self.settings)
+        if self.notes is None:
+            self.notes = InMemoryNotesStore()
+        if self.tools is None:
+            self.tools = default_registry()
+        if self.executor is None:
+            self.executor = ToolExecutor(self.tools, timeout_seconds=self.settings.tool_timeout_seconds)
 
 
 @dataclass(slots=True)
@@ -51,7 +73,7 @@ class AgentSpec:
 
 def _build_registry() -> dict[str, AgentSpec]:
     # Imported lazily to avoid an import cycle (agents import AgentDeps from here).
-    from . import researcher, reviewer, writer
+    from . import engineer, researcher, reviewer, writer
 
     specs = [
         AgentSpec(
@@ -79,6 +101,16 @@ def _build_registry() -> dict[str, AgentSpec]:
             build_graph=reviewer.build_graph,
             capabilities=["review", "hitl", "interrupt"],
             requires_approval=True,
+        ),
+        AgentSpec(
+            name="engineer",
+            description=(
+                "Tool-using agent: searches the knowledge base, calculates exactly, and records notes. "
+                "Writes pause for human approval and are applied exactly once."
+            ),
+            version="0.1.0",
+            build_graph=engineer.build_graph,
+            capabilities=["tools", "rag", "calculator", "hitl", "idempotent-effects"],
         ),
     ]
     return {s.name: s for s in specs}

@@ -9,7 +9,6 @@ from typing import Any
 
 from langgraph.graph import END, START, StateGraph
 
-from ..memory.seed import KNOWLEDGE_NAMESPACE
 from .common import ask
 from .registry import AgentDeps
 from .state import AgentState
@@ -24,7 +23,9 @@ SYSTEM = (
 def build_graph(deps: AgentDeps) -> StateGraph:
     @traced("retrieve")
     async def retrieve(state: AgentState) -> dict[str, Any]:
-        hits = await deps.memory.search(state["input"], k=4, namespace=KNOWLEDGE_NAMESPACE)
+        # The question may be longer than the search limit; the head of it carries the intent.
+        query = state["input"][: deps.settings.knowledge_max_query_chars]
+        hits = await deps.knowledge.search(query, k=4)
         return {"context": [h.as_dict() for h in hits]}
 
     @traced("synthesize")
@@ -42,6 +43,7 @@ def build_graph(deps: AgentDeps) -> StateGraph:
             {
                 "title": c["metadata"].get("title", "untitled"),
                 "source": c["metadata"].get("source"),
+                "heading": c["metadata"].get("heading", ""),
                 "score": c["score"],
             }
             for c in context

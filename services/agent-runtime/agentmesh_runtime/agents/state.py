@@ -10,6 +10,7 @@ checkpoint, the history of this state is also the run's *episodic memory*.
 
 from __future__ import annotations
 
+import operator
 from typing import Annotated, Any, TypedDict
 
 from langchain_core.messages import BaseMessage
@@ -45,6 +46,10 @@ class AgentState(TypedDict, total=False):
     # reviewer
     review: dict[str, Any]
     approval: dict[str, Any]
+
+    # engineer: model/tool round trips used so far, and a record of every tool call
+    tool_steps: int
+    tool_log: Annotated[list[dict[str, Any]], operator.add]
 
     # every agent ends by setting this
     output: dict[str, Any]

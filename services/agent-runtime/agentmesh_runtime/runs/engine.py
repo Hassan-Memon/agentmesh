@@ -51,6 +51,8 @@ CUSTOM_TYPE_MAP = {
     "node_finished": "NODE_FINISHED",
     "node_failed": "LOG",
     "token_usage": "TOKEN_USAGE",
+    "tool_call": "TOOL_CALL",
+    "tool_result": "TOOL_RESULT",
     "log": "LOG",
 }
 
@@ -93,6 +95,9 @@ class RunEngine:
         max_total_tokens: int = 0,
     ) -> AsyncIterator[dict[str, Any]]:
         spec = get_agent(agent)  # raises KeyError for unknown agents
+        limit = self.deps.settings.run_max_input_chars
+        if len(input_text) > limit:
+            raise ValueError(f"input is {len(input_text)} characters; the limit is {limit}")
         record = self.store.create(run_id, agent, metadata)
         record.max_total_tokens = int(max_total_tokens or self.deps.settings.run_max_total_tokens or 0)
         initial_state = {
@@ -258,9 +263,8 @@ class RunEngine:
                         value = interrupts[0].value if interrupts else {}
                         record.interrupt = value if isinstance(value, dict) else {"value": value}
                         record.status = STATUS_WAITING_APPROVAL
-                        yield await self._emit(
-                            record, "INTERRUPT", node="human_approval", payload=record.interrupt
-                        )
+                        node = str(record.interrupt.get("node") or "human_approval")
+                        yield await self._emit(record, "INTERRUPT", node=node, payload=record.interrupt)
 
             if interrupted:
                 return

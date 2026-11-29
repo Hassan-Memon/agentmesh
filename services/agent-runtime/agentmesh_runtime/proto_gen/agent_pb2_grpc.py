@@ -63,6 +63,26 @@ class AgentServiceStub:
                 request_serializer=agent__pb2.CancelRunRequest.SerializeToString,
                 response_deserializer=agent__pb2.GetRunResponse.FromString,
                 _registered_method=True)
+        self.ListTools = channel.unary_unary(
+                '/agentmesh.v1.AgentService/ListTools',
+                request_serializer=agent__pb2.ListToolsRequest.SerializeToString,
+                response_deserializer=agent__pb2.ListToolsResponse.FromString,
+                _registered_method=True)
+        self.IngestDocument = channel.unary_unary(
+                '/agentmesh.v1.AgentService/IngestDocument',
+                request_serializer=agent__pb2.IngestDocumentRequest.SerializeToString,
+                response_deserializer=agent__pb2.IngestDocumentResponse.FromString,
+                _registered_method=True)
+        self.SearchKnowledge = channel.unary_unary(
+                '/agentmesh.v1.AgentService/SearchKnowledge',
+                request_serializer=agent__pb2.SearchKnowledgeRequest.SerializeToString,
+                response_deserializer=agent__pb2.SearchKnowledgeResponse.FromString,
+                _registered_method=True)
+        self.GetKnowledgeStats = channel.unary_unary(
+                '/agentmesh.v1.AgentService/GetKnowledgeStats',
+                request_serializer=agent__pb2.GetKnowledgeStatsRequest.SerializeToString,
+                response_deserializer=agent__pb2.GetKnowledgeStatsResponse.FromString,
+                _registered_method=True)
 
 
 class AgentServiceServicer:
@@ -111,6 +131,37 @@ class AgentServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def ListTools(self, request, context):
+        """Returns every tool the runtime's agents may call, with its argument schema and
+        whether it has side effects and needs human approval.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def IngestDocument(self, request, context):
+        """Chunks, embeds and stores one document. Idempotent per (namespace, source): the
+        same content is a no-op, changed content replaces every chunk of that source.
+        RESOURCE_EXHAUSTED when a size limit is exceeded; nothing is embedded in that case.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def SearchKnowledge(self, request, context):
+        """Semantic search over the knowledge base. Hits below the relevance floor are dropped.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def GetKnowledgeStats(self, request, context):
+        """Size of the knowledge base, the embedding model behind it, and the fixed limits.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_AgentServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -138,6 +189,26 @@ def add_AgentServiceServicer_to_server(servicer, server):
                     servicer.CancelRun,
                     request_deserializer=agent__pb2.CancelRunRequest.FromString,
                     response_serializer=agent__pb2.GetRunResponse.SerializeToString,
+            ),
+            'ListTools': grpc.unary_unary_rpc_method_handler(
+                    servicer.ListTools,
+                    request_deserializer=agent__pb2.ListToolsRequest.FromString,
+                    response_serializer=agent__pb2.ListToolsResponse.SerializeToString,
+            ),
+            'IngestDocument': grpc.unary_unary_rpc_method_handler(
+                    servicer.IngestDocument,
+                    request_deserializer=agent__pb2.IngestDocumentRequest.FromString,
+                    response_serializer=agent__pb2.IngestDocumentResponse.SerializeToString,
+            ),
+            'SearchKnowledge': grpc.unary_unary_rpc_method_handler(
+                    servicer.SearchKnowledge,
+                    request_deserializer=agent__pb2.SearchKnowledgeRequest.FromString,
+                    response_serializer=agent__pb2.SearchKnowledgeResponse.SerializeToString,
+            ),
+            'GetKnowledgeStats': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetKnowledgeStats,
+                    request_deserializer=agent__pb2.GetKnowledgeStatsRequest.FromString,
+                    response_serializer=agent__pb2.GetKnowledgeStatsResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -279,6 +350,114 @@ class AgentService:
             '/agentmesh.v1.AgentService/CancelRun',
             agent__pb2.CancelRunRequest.SerializeToString,
             agent__pb2.GetRunResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ListTools(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/agentmesh.v1.AgentService/ListTools',
+            agent__pb2.ListToolsRequest.SerializeToString,
+            agent__pb2.ListToolsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def IngestDocument(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/agentmesh.v1.AgentService/IngestDocument',
+            agent__pb2.IngestDocumentRequest.SerializeToString,
+            agent__pb2.IngestDocumentResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def SearchKnowledge(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/agentmesh.v1.AgentService/SearchKnowledge',
+            agent__pb2.SearchKnowledgeRequest.SerializeToString,
+            agent__pb2.SearchKnowledgeResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GetKnowledgeStats(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/agentmesh.v1.AgentService/GetKnowledgeStats',
+            agent__pb2.GetKnowledgeStatsRequest.SerializeToString,
+            agent__pb2.GetKnowledgeStatsResponse.FromString,
             options,
             channel_credentials,
             insecure,
