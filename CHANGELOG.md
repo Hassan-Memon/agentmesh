@@ -51,6 +51,10 @@ All notable changes to AgentMesh are recorded here. The format follows
   old `agent_memories` table is no longer read and can be dropped.
 
 ### Fixed
+- `infra/ingest_docs.py` skips files that git ignores (`.gitignore`, `.git/info/exclude`), so
+  local-only notes inside the repo folder never reach the knowledge base. `--include-ignored`
+  overrides. Paths go to `git check-ignore -z` as bytes: in text mode Windows adds `` to each
+  path and nothing matches.
 - The engineer's forced final answer (when the tool-round limit is reached) used
   `tool_choice="none"`, which Groq rejects with HTTP 400 when the model still wants a tool.
   The final round is now a plain completion with the tool results given as text. (ADR-0008)
