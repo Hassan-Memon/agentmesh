@@ -137,6 +137,15 @@ class StubChatModel(BaseChatModel):
 
     @staticmethod
     def _answer_for(system: str, user: str) -> str:
+        if "workflow router" in system:
+            # The stub cannot read a goal, so it never picks a workflow: the lead plans.
+            return json.dumps({"workflow": None, "params": {}})
+        if "lead planner" in system:
+            return json.dumps(_stub_plan(user))
+        if "engineering specialist" in system:
+            return json.dumps(_stub_specialist(user))
+        if "lead engineer writing the final report" in system:
+            return _stub_report(user)
         topic = _first_sentence(user)
         if "return json" in system and "review" in system:
             return (
@@ -164,6 +173,123 @@ class StubChatModel(BaseChatModel):
                 "LangGraph interrupts. Sources are listed below the answer."
             )
         return f"[stub] {topic}"
+
+
+# ----------------------------------------------------------------- stub lead / specialist
+# A fixed policy that does what a real lead model is asked to do, from text alone, so the
+# multi-agent workflow runs end to end offline. Formulas are given in the goal as lines like
+#   moment_knm = 12 * 6**2 / 8   [kN*m]
+# and later lines may use earlier names, which become {name} references to the board.
+
+_FORMULA_RE = re.compile(
+    r"^\s*-?\s*([a-z][a-z0-9_]{0,47})\s*=\s*([^\[\n]+?)\s*(?:\[([^\]]{0,24})\])?\s*$", re.M
+)
+
+
+def _stub_plan(goal: str) -> dict[str, Any]:
+    tasks: list[dict[str, Any]] = [
+        {
+            "id": "t1",
+            "kind": "research",
+            "instruction": _question(goal, 300),
+            "unit": "",
+            "output_key": "background",
+            "reads": [],
+        }
+    ]
+    names: list[str] = []
+    for name, expression, unit in _FORMULA_RE.findall(goal):
+        for earlier in names:
+            expression = re.sub(rf"\b{earlier}\b", "{" + earlier + "}", expression)
+        tasks.append(
+            {
+                "id": f"t{len(tasks) + 1}",
+                "kind": "calc",
+                "instruction": f"compute {name}",
+                "expression": expression.strip(),
+                "unit": unit.strip(),
+                "output_key": name,
+                "reads": [],
+            }
+        )
+        names.append(name)
+    if names:
+        tasks.append(
+            {
+                "id": f"t{len(tasks) + 1}",
+                "kind": "analysis",
+                "instruction": "state what the computed values mean for the goal",
+                "unit": "",
+                "output_key": "assessment",
+                "reads": names[-2:],
+            }
+        )
+    return {"goal": _first_sentence(goal, 300), "tasks": tasks}
+
+
+def _stub_specialist(packet_text: str) -> dict[str, Any]:
+    try:
+        packet = json.loads(packet_text)
+    except json.JSONDecodeError:
+        return {"summary": "The packet was not readable.", "value": None, "unit": "", "sources": []}
+    passages = packet.get("passages")
+    if passages is not None:
+        titles = list(dict.fromkeys(p.get("title", "untitled") for p in passages))[:3]
+        if not titles:
+            return {
+                "summary": "The knowledge base does not cover this.",
+                "value": None,
+                "unit": "",
+                "sources": [],
+            }
+        cited = ", ".join(f"[{t}]" for t in titles)
+        return {
+            "summary": f"Relevant project material: {cited}.",
+            "value": None,
+            "unit": "",
+            "sources": titles,
+        }
+    board = packet.get("board") or {}
+    parts = [f"{key} = {format_board_value(entry)} [rev {entry.get('rev')}]" for key, entry in board.items()]
+    summary = "Read " + "; ".join(parts) + "." if parts else "No board values were provided."
+    return {"summary": summary, "value": None, "unit": "", "sources": []}
+
+
+def format_board_value(entry: dict[str, Any]) -> str:
+    value = (entry.get("value") or {}) if isinstance(entry.get("value"), dict) else {}
+    number = value.get("value")
+    text = f"{number:.6g}" if isinstance(number, int | float) else str(value.get("summary", ""))[:80]
+    unit = value.get("unit") or ""
+    return f"{text} {unit}".strip()
+
+
+def _stub_report(user: str) -> str:
+    goal, _, raw = user.partition("\n\nResults:\n")
+    try:
+        evidence = json.loads(raw)
+    except json.JSONDecodeError:
+        return f"[stub] {_first_sentence(goal)}"
+    verification = evidence.get("verification") or {}
+    lines = []
+    if not verification.get("ok", True):
+        lines.append(
+            f"Verification failed for {verification.get('fail')} check(s); treat the numbers below with care."
+        )
+    lines.append(f"Result for: {_first_sentence(evidence.get('goal') or goal)}")
+    for key, entry in (evidence.get("board") or {}).items():
+        number = entry.get("value")
+        if isinstance(number, int | float):
+            lines.append(
+                f"- {key} = {number:.6g} {entry.get('unit', '')} [{key} rev {entry.get('rev')}]".rstrip()
+            )
+        else:
+            text = str(entry.get("summary") or entry.get("error") or "")[:200]
+            lines.append(f"- {key}: {text} [{key} rev {entry.get('rev')}]")
+    lines.append(
+        f"Verification: {verification.get('pass', 0)} passed, {verification.get('fail', 0)} failed, "
+        f"{verification.get('unverified', 0)} unverified."
+    )
+    return "\n".join(lines)
 
 
 def _first_sentence(text: str, limit: int = 120) -> str:

@@ -121,7 +121,16 @@ customer's corpus.
 **Done when** the report shows per-category scores with intervals, and every model or chunking
 change comes with a before/after table.
 
-## After these: lead and specialist agents
+## Done since: lead and specialist agents
+
+Built ahead of items 1 to 3 as a single-process design, in
+[ADR-0010](adr/0010-lead-specialist-model-roles-and-safe-continue.md): one task per graph step,
+specialists with private context packets, a revisioned compare-and-set board in the graph
+state, model roles with fallback and prices, a cost cap, and continue-from-checkpoint. What
+the original plan below still adds: child runs with their own threads (needed once
+specialists run their own tool loops), and cancel that cascades across replicas (item 3).
+
+### The original plan
 
 A lead agent that delegates bounded tasks to specialists with private contexts and shared,
 revisioned state. The shape: delegation is a tool (`delegate(agent, task)`) that starts a child

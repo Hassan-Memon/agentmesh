@@ -58,6 +58,8 @@ export interface StartRunRequest {
   metadata?: Record<string, string>;
   /** Hard cap on total tokens for the run; 0 = runtime default. */
   max_total_tokens?: number;
+  /** Hard cap on model spend in USD for the run; 0 = runtime default. */
+  max_cost_usd?: number;
 }
 
 export interface ResumeRunRequest {

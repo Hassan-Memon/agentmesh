@@ -6,6 +6,56 @@ All notable changes to AgentMesh are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added (decision routing, ADR-0011)
+- **Prepared workflows.** Reviewed JSON scripts (`agentmesh_runtime/workflows/`, `WORKFLOWS_DIR`)
+  for known operations: goal patterns, parameters, a typed task template, a report template.
+  Three ship: beam bending check, thin-wall hoop stress, Euler buckling load.
+- **`route` step** in the lead agent (`LEAD_ROUTER=off|deterministic|model`): an exact match
+  plans from the script with no model; a small router model can match reworded goals; otherwise
+  the lead model plans. A script run with a clean verification is reported from its template:
+  zero model calls end to end.
+- **`router` and `reporter` roles** (`MODEL_ROUTER`, `MODEL_REPORTER`), defaulting to the
+  specialist's model: the large model plans, the small model does the rest.
+- **Claude on Microsoft Foundry**: provider `anthropic-foundry`.
+- **Formulas are validated with the plan**, so a malformed one gets the model's repair attempt.
+- **Trace-based grading**: `eval_tasks.py --rescore` grades saved traces again without calling
+  a model. The suite has an eleventh task (a reworded known operation).
+- `infra/smoke.sh` scenarios 9 (prepared workflow, zero model calls) and 10 (budget stop,
+  runtime restart, continue).
+
+### Fixed
+- The budget gate now runs inside the graph before each node. The first version stopped the
+  run from the engine when the next node's start event arrived, by which time that node could
+  already have begun a model call or a read-only tool.
+
+### Added (lead and specialist agents, ADR-0010)
+- **`lead` agent.** Plans an engineering goal as typed tasks (`calc`, `research`, `analysis`),
+  delegates one task per graph step, verifies, and writes a report that cites board revisions.
+  Specialists get a private context packet (their task, the board keys they declared with
+  revisions, retrieved passages with provenance); the lead never sees their prompts.
+- **Shared revisioned board.** Compare-and-set writes with a global revision, author and
+  history; stale writes are recorded as conflicts, never applied. Checkpointed with the graph.
+- **Decision routing.** `calc` tasks go to the deterministic calculator with no model call.
+- **Independent verification.** Every formula is re-evaluated against the final board; stale
+  reads fail the check; model-produced numbers are reported as unverified.
+- **Model gateway.** Logical roles (`MODEL_LEAD`, `MODEL_SPECIALIST`) mapped to chains of exact
+  model ids with fallback; every call records the model that served it, tokens, cost, latency.
+- **Native Anthropic adapter** on the official `anthropic` SDK (Messages API): refusals raise
+  so the fallback chain moves on; server-side refusal fallback on the models that support it.
+- **Price profiles and a cost cap.** `max_cost_usd` on StartRun / `maxCostUsd` on `POST /runs`
+  and `RUN_MAX_COST_USD`. Unknown models are reported as unpriced, never as free.
+- **Continue.** `ResumeRun` with `{"mode": "continue"}` and `POST /runs/:id/continue` resume a
+  run stopped by a budget, a cancel, a restart or a provider error from its last checkpoint.
+- **Task suite.** Ten engineering tasks, a grader that reads the board, a per-configuration
+  report with success, tokens, cost, latency and direct-route share, and JSONL traces. CI gates
+  on the offline baseline.
+
+### Changed
+- The budget now stops a run when its next step starts (streams use `durability="sync"`), so
+  the step that crossed the cap is checkpointed and a continue does not pay for it twice.
+- A run that died mid-step is still reported FAILED after a restart, but is now continuable.
+- `CANCELLED` and `BUDGET_EXCEEDED` payloads carry `resumable: true`.
+
 ### Added
 - **Tool-using `engineer` agent.** A bounded think/act loop over typed tools: `knowledge_search`
   (read-only, retried), `calculator` (deterministic `ast` interpreter, no `eval`) and
@@ -53,7 +103,8 @@ All notable changes to AgentMesh are recorded here. The format follows
 ### Fixed
 - `infra/ingest_docs.py` skips files that git ignores (`.gitignore`, `.git/info/exclude`), so
   local-only notes inside the repo folder never reach the knowledge base. `--include-ignored`
-  overrides. Paths go to `git check-ignore -z` as bytes: in text mode Windows adds `` to each
+  overrides. Paths go to `git check-ignore -z` as bytes: in text mode Windows adds `
+` to each
   path and nothing matches.
 - The engineer's forced final answer (when the tool-round limit is reached) used
   `tool_choice="none"`, which Groq rejects with HTTP 400 when the model still wants a tool.

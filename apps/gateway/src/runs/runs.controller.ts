@@ -3,6 +3,7 @@ import { Run } from '@prisma/client';
 import { RunEventDto } from '../events/run-event';
 import { ApproveRunDto } from './dto/approve-run.dto';
 import { CancelRunDto } from './dto/cancel-run.dto';
+import { ContinueRunDto } from './dto/continue-run.dto';
 import { StartRunDto } from './dto/start-run.dto';
 import { RunsService } from './runs.service';
 
@@ -44,6 +45,16 @@ export class RunsController {
   @HttpCode(202)
   approve(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ApproveRunDto): Promise<Run> {
     return this.runs.approve(id, dto);
+  }
+
+  /**
+   * POST /runs/:id/continue : resume a FAILED or CANCELLED run from its last checkpoint
+   * (budget stop, cancel, runtime restart). Optionally raise its caps.
+   */
+  @Post(':id/continue')
+  @HttpCode(202)
+  continueRun(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ContinueRunDto): Promise<Run> {
+    return this.runs.continue(id, dto);
   }
 
   /** POST /runs/:id/cancel : stop a RUNNING or WAITING_APPROVAL run. Idempotent on terminal runs. */

@@ -14,7 +14,7 @@ def types(events: list[dict]) -> list[str]:
 
 def test_registry_lists_every_agent_and_reviewer_requires_approval() -> None:
     names = {a.name: a for a in list_agents()}
-    assert set(names) == {"researcher", "writer", "reviewer", "engineer"}
+    assert set(names) == {"researcher", "writer", "reviewer", "engineer", "lead"}
     assert "tools" in names["engineer"].capabilities
     assert names["reviewer"].requires_approval is True
     assert names["researcher"].requires_approval is False

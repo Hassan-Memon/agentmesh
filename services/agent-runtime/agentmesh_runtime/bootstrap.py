@@ -88,11 +88,14 @@ async def build_runtime(settings: Settings, *, offline: bool = False) -> Runtime
     if inserted:
         log.info("seeded %d knowledge documents", inserted)
 
-    deps = AgentDeps(settings=settings, model=model, memory=memory, knowledge=knowledge, notes=notes)
+    deps = AgentDeps(
+        settings=settings, model=model, memory=memory, knowledge=knowledge, notes=notes, provider=provider
+    )
     engine = RunEngine(deps, checkpointer, bus, RunStore(settings.run_store_max_events))
     log.info(
-        "runtime ready: provider=%s embeddings=%s demo_mode=%s tools=%s",
+        "runtime ready: provider=%s models=%s embeddings=%s demo_mode=%s tools=%s",
         provider,
+        deps.models.describe(),
         backend.model_id,
         settings.demo_mode,
         deps.tools.names(),

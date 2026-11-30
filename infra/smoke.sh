@@ -15,6 +15,9 @@
 #                         survives a runtime restart, and the note is written exactly once
 #   7. tools + cancel   : cancelling while a write waits for approval writes nothing
 #   8. tools + budget   : a 1-token cap stops the agent before any tool runs
+#   9. lead + workflow  : a known operation runs from a prepared workflow: verified, zero model calls
+#  10. lead + continue  : a budget stop, a runtime restart, then POST /runs/:id/continue finishes the
+#                         run from its checkpoint without planning again
 # Needs: bash, curl, docker, python3 (for JSON). No jq dependency.
 set -euo pipefail
 
@@ -194,6 +197,54 @@ ev=$(events "$id")
 echo "$ev" | grep -q BUDGET_EXCEEDED || { echo "  no BUDGET_EXCEEDED event: $ev" >&2; exit 1; }
 if echo "$ev" | grep -q TOOL_CALL; then echo "  a tool ran after the budget was exceeded: $ev" >&2; exit 1; fi
 ok "ended FAILED with BUDGET_EXCEEDED before any tool ran"
+
+echo "== 9. lead agent, known operation (prepared workflow, no model call)"
+BEAM='Check a simply supported steel beam in bending: span 6 m, uniform load 12 kN/m, section modulus 300000 mm^3, allowable stress 165 MPa. Does the beam pass?'
+id=$(post /runs -d "{\"agent\":\"lead\",\"input\":\"$BEAM\"}" | json 'd["id"]')
+wait_status "$id" COMPLETED 60
+get "/runs/$id" | pyjson '
+o=d["output"]; e=o["shared"]["entries"]
+assert o["plan_route"]=="script" and o["report_by"]=="template" and o["model_calls"]==0, (o["plan_route"], o["report_by"], o["model_calls"])
+assert o["workflow"]["name"]=="beam_bending_check", o["workflow"]
+assert abs(e["stress_mpa"]["value"]["value"]-180.0)<1e-6 and e["stress_mpa"]["rev"]==2, e["stress_mpa"]
+assert o["verification"]["ok"] and o["verification"]["pass"]==3, o["verification"]
+assert "FAILS in bending" in o["answer"], o["answer"]
+print("  stress %.1f MPa [rev %d], utilization %.3f, 3 formulas re-verified" % (e["stress_mpa"]["value"]["value"], e["stress_mpa"]["rev"], e["utilization"]["value"]["value"]))'
+if events "$id" | grep -q TOKEN_USAGE; then echo "  a model was called: $(events "$id")" >&2; exit 1; fi
+ok "prepared workflow beam_bending_check: planned, computed, verified and reported with 0 model calls"
+
+echo "== 10. lead agent: budget stop -> restart runtime -> continue from the checkpoint"
+GOAL='A 5 m cantilever carries a 10 kN point load at its free end. What is the maximum bending moment at the support, in kN*m?'
+id=$(post /runs -d "{\"agent\":\"lead\",\"input\":\"$GOAL\",\"maxTotalTokens\":1}" | json 'd["id"]')
+wait_status "$id" FAILED 90
+events "$id" | grep -q BUDGET_EXCEEDED || { echo "  no BUDGET_EXCEEDED event: $(events "$id")" >&2; exit 1; }
+if events "$id" | grep -q TOOL_CALL; then echo "  a task ran after the budget was exceeded" >&2; exit 1; fi
+echo "  stopped after the plan: $(events "$id")"
+$COMPOSE restart agent-runtime >/dev/null
+for ((i = 0; i < 60; i++)); do
+  if get /health | grep -q '"runtimeReachable":true'; then break; fi; sleep 1
+done
+sleep 2
+post "/runs/$id/continue" -d '{"maxTotalTokens":100000}' >/dev/null
+wait_status "$id" COMPLETED 120
+get "/runs/$id/events" | pyjson '
+seqs=[e["seq"] for e in d]
+assert seqs==list(range(1,len(seqs)+1)), ("gap or duplicate in seq", seqs)
+types=[e["type"] for e in d]
+assert "BUDGET_EXCEEDED" in types and "RESUMED" in types and types[-1]=="DONE", types
+plans=[e for e in d if e["type"]=="NODE_FINISHED" and e["node"]=="plan"]
+assert len(plans)==1, "the plan step ran %d times" % len(plans)
+resumed=next(e for e in d if e["type"]=="RESUMED")
+assert resumed["payload"]["mode"]=="continue" and resumed["payload"]["from"]==["delegate"], resumed["payload"]
+print("  seq 1..%d contiguous; plan ran once; continued from %s" % (len(seqs), resumed["payload"]["from"]))'
+get "/runs/$id" | pyjson '
+o=d["output"]
+assert o["verification"]["ok"], o["verification"]
+nums=[v["value"].get("value") for v in o["shared"]["entries"].values()]
+print("  board values after continue:", [n for n in nums if n is not None])'
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$GW/runs/$id/continue" -H 'content-type: application/json' -d '{}')
+[[ "$code" == "409" ]] || { echo "  continue on a COMPLETED run returned $code, want 409" >&2; exit 1; }
+ok "continued after a restart without planning again; continue on a finished run is 409"
 
 clean_smoke_docs
 echo

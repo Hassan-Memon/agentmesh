@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+from ..budget import breach
+
 STATUS_QUEUED = "QUEUED"
 STATUS_RUNNING = "RUNNING"
 STATUS_WAITING_APPROVAL = "WAITING_APPROVAL"
@@ -46,6 +48,11 @@ class RunRecord:
 
     # Hard cap on cumulative total_tokens for the run (0 = unlimited).
     max_total_tokens: int = 0
+    # Hard cap on cumulative model spend in USD (0 = unlimited), and the spend so far. Calls to
+    # unpriced models add tokens but no cost; `unpriced_calls` says how many there were.
+    max_cost_usd: float = 0.0
+    cost_usd: float = 0.0
+    unpriced_calls: int = 0
     # Set by RunEngine.cancel_run; checked when the stream is interrupted.
     cancel_requested: bool = False
     cancel_reason: str = ""
@@ -62,8 +69,16 @@ class RunRecord:
         for key in self.usage:
             self.usage[key] += int(usage.get(key, 0))
 
+    def add_cost(self, cost_usd: float, unpriced_calls: int = 0) -> None:
+        self.cost_usd = round(self.cost_usd + float(cost_usd or 0.0), 8)
+        self.unpriced_calls += int(unpriced_calls or 0)
+
     def over_budget(self) -> bool:
-        return self.max_total_tokens > 0 and self.usage["total_tokens"] > self.max_total_tokens
+        return self.budget_breach() != ""
+
+    def budget_breach(self) -> str:
+        """Which cap was passed, as a message; empty when none was."""
+        return breach(self.usage["total_tokens"], self.max_total_tokens, self.cost_usd, self.max_cost_usd)
 
     @property
     def is_terminal(self) -> bool:

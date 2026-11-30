@@ -1,6 +1,6 @@
 // DTO = the validated shape of a request body. class-validator decorators run inside the
 // global ValidationPipe (main.ts) before the controller method is called.
-import { IsInt, IsObject, IsOptional, IsString, Length, Matches, Max, Min } from 'class-validator';
+import { IsInt, IsNumber, IsObject, IsOptional, IsString, Length, Matches, Max, Min } from 'class-validator';
 
 /** Characters accepted as a run's input. Matches the runtime's RUN_MAX_INPUT_CHARS default. */
 export const MAX_RUN_INPUT_CHARS = 8000;
@@ -24,4 +24,11 @@ export class StartRunDto {
   @Min(1)
   @Max(10_000_000)
   maxTotalTokens?: number;
+
+  /** Hard cap on model spend in USD for the whole run. Omit for the runtime default. */
+  @IsOptional()
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(0.000001)
+  @Max(1_000)
+  maxCostUsd?: number;
 }

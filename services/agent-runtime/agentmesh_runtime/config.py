@@ -38,6 +38,33 @@ class Settings(BaseSettings):
     # the run. Each retry is inside the node, so cancel still interrupts it.
     llm_max_retries: int = Field(default=6, ge=0, le=10)
 
+    # ---- Model gateway: logical roles mapped to concrete models (see models/gateway.py and
+    # ---- docs/adr/0010). A role is "provider:model", or a comma-separated chain where each
+    # ---- later entry is a fallback for the one before it. Empty = the default model above.
+    #   MODEL_LEAD=anthropic:claude-opus-5-5,groq:openai/gpt-oss-120b
+    #   MODEL_SPECIALIST=anthropic:claude-haiku-5-5
+    model_lead: str = ""
+    model_specialist: str = ""
+    # The router (filter) model that picks a prepared workflow, and the model that writes the
+    # final report. Both are small-model jobs: empty = the specialist's chain.
+    model_router: str = ""
+    model_reporter: str = ""
+    # Native Anthropic Messages API adapter (provider "anthropic").
+    anthropic_api_key: str | None = None
+    # Effort for Claude models: low | medium | high | xhigh | max. Empty = the model's default.
+    anthropic_effort: str = ""
+    anthropic_max_tokens: int = Field(default=16000, ge=256)
+    # Server-side refusal fallbacks on models that support them (beta header added for you).
+    anthropic_server_fallbacks: bool = True
+    # Claude on Microsoft Foundry (provider "anthropic-foundry"): the same Messages API through
+    # an Azure resource. The model id is your deployment name.
+    anthropic_foundry_api_key: str | None = None
+    anthropic_foundry_resource: str | None = None
+    # Extra or overriding price profiles, USD per million tokens:
+    #   {"groq:openai/gpt-oss-120b": {"input": 0.15, "output": 0.60}}
+    # A model with no profile is reported as unpriced, never as free.
+    model_pricing_json: str = ""
+
     # Embeddings. "fastembed" is a local ONNX model: real neural embeddings, no key, no rate
     # limit. "gemini" uses the free Gemini embeddings API. Empty model = the provider's default.
     embeddings_provider: EmbeddingsProvider = "stub"
@@ -59,6 +86,19 @@ class Settings(BaseSettings):
 
     # Default hard cap on total tokens per run when StartRun does not set one. 0 = unlimited.
     run_max_total_tokens: int = 0
+    # Default cap on a run's model spend in USD when StartRun does not set one. 0 = unlimited.
+    # Checked after every model call, so a run can pass it by at most one call.
+    run_max_cost_usd: float = Field(default=0.0, ge=0)
+
+    # Lead agent: tasks in one plan, and characters of the context packet a specialist gets.
+    lead_max_tasks: int = Field(default=6, ge=1, le=20)
+    # Who plans (agents/workflows.py). off: always the lead model. deterministic: a prepared
+    # workflow when the goal matches one exactly, else the lead model. model: additionally ask
+    # the small router model to pick a workflow before falling back to the lead model.
+    lead_router: Literal["off", "deterministic", "model"] = "deterministic"
+    # Extra directory of reviewed workflow scripts (*.json), next to the built-in ones.
+    workflows_dir: str = ""
+    specialist_max_context_chars: int = Field(default=6000, ge=500)
 
     # Max events kept in the in-process run store per run (the gateway persists the full log).
     run_store_max_events: int = 500

@@ -1,0 +1,80 @@
+{
+  "name": "beam_bending_check",
+  "version": 1,
+  "description": "Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress.",
+  "match": [
+    "simply.supported",
+    "\\bbeam\\b"
+  ],
+  "parameters": [
+    {
+      "name": "span_m",
+      "description": "span of the beam",
+      "unit": "m",
+      "patterns": [
+        "span(?: of| is|:| =)?\\s*NUM\\s*m\\b"
+      ]
+    },
+    {
+      "name": "load_kn_m",
+      "description": "uniformly distributed load",
+      "unit": "kN/m",
+      "patterns": [
+        "NUM\\s*kN/m\\b"
+      ]
+    },
+    {
+      "name": "section_modulus_mm3",
+      "description": "elastic section modulus",
+      "unit": "mm^3",
+      "patterns": [
+        "section modulus(?: of| is|:| =)?\\s*NUM\\s*mm\\^?3"
+      ]
+    },
+    {
+      "name": "allowable_mpa",
+      "description": "allowable bending stress",
+      "unit": "MPa",
+      "patterns": [
+        "allowable(?: bending)?(?: stress)?(?: of| is|:| =)?\\s*NUM\\s*MPa"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t1",
+      "kind": "calc",
+      "instruction": "maximum bending moment w L^2 / 8 for $load_kn_m kN/m over $span_m m",
+      "expression": "$load_kn_m * $span_m**2 / 8",
+      "unit": "kN*m",
+      "output_key": "moment_knm"
+    },
+    {
+      "id": "t2",
+      "kind": "calc",
+      "instruction": "bending stress M / S with S = $section_modulus_mm3 mm^3",
+      "expression": "{moment_knm} * 1e6 / $section_modulus_mm3",
+      "unit": "MPa",
+      "output_key": "stress_mpa"
+    },
+    {
+      "id": "t3",
+      "kind": "calc",
+      "instruction": "utilization against the $allowable_mpa MPa allowable stress",
+      "expression": "{stress_mpa} / $allowable_mpa",
+      "unit": "-",
+      "output_key": "utilization"
+    }
+  ],
+  "report": [
+    "Maximum bending moment: {moment_knm}.",
+    "Bending stress: {stress_mpa}.",
+    "Utilization: {utilization}."
+  ],
+  "verdict": {
+    "key": "utilization",
+    "max": 1.0,
+    "passes": "The beam passes in bending.",
+    "fails": "The beam FAILS in bending: the stress exceeds the allowable stress."
+  }
+}

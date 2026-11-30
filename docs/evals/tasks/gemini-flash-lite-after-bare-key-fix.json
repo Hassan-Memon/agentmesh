@@ -1,0 +1,81 @@
+{
+  "label": "gemini-flash-lite-after-bare-key-fix",
+  "date": "2026-11-30",
+  "models": [
+    {
+      "role": "lead",
+      "chain": [
+        "gemini:gemini-3.5-flash-lite"
+      ],
+      "priced": [
+        false
+      ]
+    },
+    {
+      "role": "specialist",
+      "chain": [
+        "groq:openai/gpt-oss-20b"
+      ],
+      "priced": [
+        false
+      ]
+    }
+  ],
+  "demo_mode": false,
+  "summary": {
+    "tasks": 1,
+    "passed": 1,
+    "success_rate": 1.0,
+    "by_category": {
+      "formula": "1/1"
+    },
+    "total_tokens": 1151,
+    "tokens_per_task": 1151,
+    "cost_usd": 0.0,
+    "unpriced_calls": 2,
+    "model_calls": 2,
+    "lead_calls": 2,
+    "large_model_calls": 2,
+    "large_model_tokens": 1151,
+    "zero_model_tasks": 0,
+    "plan_routes": {
+      "script": 0,
+      "script-router": 0,
+      "model": 0
+    },
+    "latency_p50_s": 2.01,
+    "latency_max_s": 2.01,
+    "direct_route_share": 1.0
+  },
+  "tasks": [
+    {
+      "id": "euler_buckling",
+      "category": "formula",
+      "passed": true,
+      "status": "DONE",
+      "found": [
+        1754596.2,
+        1754.5962
+      ],
+      "missing": [],
+      "verified": true,
+      "total_tokens": 1151,
+      "cost_usd": 0.0,
+      "unpriced_calls": 2,
+      "latency_s": 2.014,
+      "model_calls": 2,
+      "routes": {
+        "direct": 2,
+        "specialist": 0
+      },
+      "plan_route": "",
+      "report_by": "",
+      "lead_calls": 2,
+      "large_model": "gemini:gemini-3.5-flash-lite",
+      "large_model_calls": 2,
+      "large_model_tokens": 1151,
+      "error": ""
+    }
+  ],
+  "rescored": true
+}

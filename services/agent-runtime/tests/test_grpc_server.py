@@ -22,7 +22,7 @@ async def stub(runtime: Runtime):
 async def test_list_agents(stub) -> None:
     resp = await stub.ListAgents(agent_pb2.ListAgentsRequest())
     names = {a.name: a for a in resp.agents}
-    assert set(names) == {"researcher", "writer", "reviewer", "engineer"}
+    assert set(names) == {"researcher", "writer", "reviewer", "engineer", "lead"}
     assert names["reviewer"].requires_approval is True
     assert "rag" in names["researcher"].capabilities
 

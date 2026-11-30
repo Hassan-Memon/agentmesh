@@ -1,0 +1,56 @@
+{
+  "name": "euler_buckling_load",
+  "version": 1,
+  "description": "Euler critical buckling load of a pinned-pinned column, pi^2 E I / L^2.",
+  "match": [
+    "buckling",
+    "pinned"
+  ],
+  "parameters": [
+    {
+      "name": "e_mpa",
+      "description": "elastic modulus E",
+      "unit": "MPa",
+      "patterns": [
+        "\\bE\\s*=\\s*NUM\\s*MPa"
+      ]
+    },
+    {
+      "name": "i_mm4",
+      "description": "second moment of area I",
+      "unit": "mm^4",
+      "patterns": [
+        "\\bI\\s*=\\s*NUM\\s*mm\\^?4"
+      ]
+    },
+    {
+      "name": "length_mm",
+      "description": "column length",
+      "unit": "mm",
+      "patterns": [
+        "length(?: of| is|:| =)?\\s*NUM\\s*mm"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t1",
+      "kind": "calc",
+      "instruction": "Euler load pi^2 E I / L^2 with E = $e_mpa MPa, I = $i_mm4 mm^4, L = $length_mm mm",
+      "expression": "pi**2 * $e_mpa * $i_mm4 / $length_mm**2",
+      "unit": "N",
+      "output_key": "pcr_n"
+    },
+    {
+      "id": "t2",
+      "kind": "calc",
+      "instruction": "the same load in kN",
+      "expression": "{pcr_n} / 1000",
+      "unit": "kN",
+      "output_key": "pcr_kn"
+    }
+  ],
+  "report": [
+    "Euler buckling load: {pcr_n}, that is {pcr_kn}."
+  ]
+}

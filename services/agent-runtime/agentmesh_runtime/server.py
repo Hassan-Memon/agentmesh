@@ -86,6 +86,7 @@ class AgentService(agent_pb2_grpc.AgentServiceServicer):
                 request.input,
                 dict(request.metadata),
                 max_total_tokens=int(request.max_total_tokens),
+                max_cost_usd=float(request.max_cost_usd),
             )
             async for event in stream:
                 yield event_to_proto(event)

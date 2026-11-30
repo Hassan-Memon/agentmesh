@@ -188,6 +188,10 @@ message StartRunRequest {
   // resumes. 0 means "use the runtime default" (RUN_MAX_TOTAL_TOKENS, 0 = unlimited).
   // When exceeded the run stops with a BUDGET_EXCEEDED event and status FAILED.
   int32 max_total_tokens = 5;
+  // Hard cap on model spend in USD for the whole run, priced from the runtime's model price
+  // profiles. 0 means "use the runtime default" (RUN_MAX_COST_USD, 0 = unlimited). Checked
+  // after every model call; the run stops with BUDGET_EXCEEDED before its next step.
+  double max_cost_usd = 6;
 }
 
 message ResumeRunRequest {
@@ -197,6 +201,9 @@ message ResumeRunRequest {
   // Optional free-text feedback the graph can use when approved == false.
   string feedback = 3;
   // Optional JSON blob for structured resume values (edited drafts, selections).
+  // {"mode": "continue", "max_total_tokens"?: n, "max_cost_usd"?: x} instead continues a run
+  // that stopped mid-flight (budget, cancel, restart, provider error) from its last
+  // checkpoint; approved is ignored then.
   string resume_payload_json = 4;
   // Highest event seq the caller has already persisted for this run. When the
   // runtime restarted and lost its in-memory view, numbering continues from here

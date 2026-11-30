@@ -27,8 +27,23 @@ actually want (durable runs, live observability, human approval, pluggable broke
 and leaves out the lock-in:
 
 - **Any model.** Ollama, Groq, Gemini, OpenRouter, or any OpenAI-compatible endpoint
-  (including [OpenInfer](https://github.com/Hassan-Memon/openinfer)). A stub model makes
-  `docker compose up` work with zero API keys.
+  (including [OpenInfer](https://github.com/Hassan-Memon/openinfer)), plus a native
+  Anthropic Messages API adapter (first-party or through Microsoft Foundry). A stub model makes `docker compose up` work with zero API keys.
+- **A lead agent with specialists.** The `lead` agent plans an engineering task as typed
+  tasks, delegates each to a specialist that sees only its own context packet, shares
+  results on a revisioned compare-and-set board, re-checks every formula without a model,
+  and writes a report that cites board revisions. Formulas never reach a model: the
+  calculator answers them. ([ADR-0010](docs/adr/0010-lead-specialist-model-roles-and-safe-continue.md))
+- **Known operations cost no inference.** Before planning, the lead agent's `route` step
+  checks a library of reviewed workflow scripts: an exact match runs with no model call at
+  all (planned, computed, verified, reported from a template); a reworded goal can be matched
+  by a small router model; only an unknown goal reaches the large model. On the task suite
+  this cut large-model tokens by 67% at the same 11/11 pass rate.
+  ([ADR-0011](docs/adr/0011-decision-routing-prepared-workflows-and-small-model-roles.md))
+- **Models by role, priced.** Agents ask for a role (`lead`, `specialist`, `router`, `reporter`), configuration
+  maps it to a chain of exact model ids with fallback (`MODEL_LEAD=anthropic:claude-opus-5-5,groq:openai/gpt-oss-120b`).
+  Every call records the model that served it, its tokens and its price; a model with no
+  price profile is reported as unpriced, never as free.
 - **Agents as services.** Python LangGraph graphs behind a gRPC contract. The TypeScript
   gateway never imports Python; it speaks protobuf.
 - **Events, not polling.** Every node start, node finish, token usage report, interrupt and
@@ -36,9 +51,11 @@ and leaves out the lock-in:
 - **Humans in the loop by design.** The `reviewer` agent pauses with LangGraph `interrupt()`;
   the dashboard shows an approval card; `POST /runs/:id/approve` resumes from the checkpoint,
   even after the runtime was restarted in between (the run record is rebuilt from the checkpoint).
-- **Bounded and stoppable.** `POST /runs/:id/cancel` stops a run mid-node; `maxTotalTokens` on
-  `POST /runs` ends it with `BUDGET_EXCEEDED` when the cap is passed; an `Idempotency-Key`
-  header makes retried starts return the same run.
+- **Bounded, stoppable, and continuable.** `POST /runs/:id/cancel` stops a run mid-node;
+  `maxTotalTokens` and `maxCostUsd` on `POST /runs` end it with `BUDGET_EXCEEDED` when a cap is
+  passed; `POST /runs/:id/continue` picks a stopped run (budget, cancel, restart, provider
+  error) up from its last checkpoint without re-running or re-paying for finished steps; an
+  `Idempotency-Key` header makes retried starts return the same run.
 - **Tools that are safe to run.** The `engineer` agent calls typed tools in a bounded loop.
   Arguments are validated against a schema, reads are retried, and a tool that writes needs
   human approval and carries an idempotency key, so a retry, a replayed node or a restart
@@ -234,12 +251,13 @@ npm ci && npm run dev                           # :3000
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/agents` | List registered agents (via gRPC `ListAgents`) |
-| POST | `/runs` | Start a run `{agent, input, metadata?, maxTotalTokens?}`; returns the run record. Optional `Idempotency-Key` header: a retry returns the same run |
+| POST | `/runs` | Start a run `{agent, input, metadata?, maxTotalTokens?, maxCostUsd?}`; returns the run record. Optional `Idempotency-Key` header: a retry returns the same run |
 | GET | `/runs` | List recent runs |
 | GET | `/runs/:id` | Run record with status, output and interrupt payload |
 | GET | `/runs/:id/events` | Persisted event log for the run |
 | POST | `/runs/:id/approve` | Resume a run waiting on a human `{approved, feedback?}`. Works after a runtime restart |
 | POST | `/runs/:id/cancel` | Stop a RUNNING or WAITING_APPROVAL run `{reason?}`; no-op on finished runs |
+| POST | `/runs/:id/continue` | Continue a FAILED or CANCELLED run from its last checkpoint `{maxTotalTokens?, maxCostUsd?}` |
 | WS | `/runs` namespace | `join` a run id, receive `run.event` messages |
 | POST | `/knowledge/documents` | Chunk, embed and store a document `{title, text, source?}`. Idempotent per `source`: returns `inserted`, `replaced` or `unchanged` |
 | POST | `/knowledge/search` | Semantic search `{query, k?, minScore?}`; hits carry score, title, source and heading. Hits under the relevance floor are dropped |
@@ -318,7 +336,8 @@ MVP, version 0.1.0. See [CHANGELOG.md](CHANGELOG.md) for the full history.
 
 | Check | Result |
 | --- | --- |
-| Offline tests | 96 agent-runtime (plus 1 opt-in gate on the local embedding model), 12 event-bus, 31 gateway |
+| Offline tests | 127 agent-runtime (plus 1 opt-in gate on the local embedding model), 12 event-bus, 34 gateway |
+| Lead agent task suite | 11 engineering tasks; Groq `gpt-oss-120b` + `gpt-oss-20b` pass 11/11 with and without routing; see [the report](docs/evals/tasks-report.md) |
 | Builds | Gateway and dashboard lint and build cleanly; all three Docker images build |
 | End to end, Groq `openai/gpt-oss-20b` | All 8 scenarios below pass (29 November 2026) |
 | End to end, Gemini `gemini-3.5-flash-lite` | All 8 pass, as 1-4 and 5-8 in two runs (the free tier allows 20 requests per model per day) |
@@ -337,6 +356,8 @@ Postgres with pgvector, RabbitMQ, gateway, runtime with the local embedding mode
 | 6 | Tools with a restart | The `engineer` calculates (25.010004), pauses before `record_note`, the runtime is restarted, the write is approved; Postgres holds exactly one note; event seq 1..22 has no gap |
 | 7 | Tools with cancel | Cancelling while a write waits for approval writes nothing |
 | 8 | Tools with a budget | A 1-token cap stops the engineer before any tool runs |
+| 9 | Lead agent, known operation | A beam check runs from a prepared workflow: three formulas computed and re-verified, the report rendered from the template, zero model calls |
+| 10 | Lead agent, continue | A 1-token cap stops the run after the plan, the runtime is restarted, `POST /runs/:id/continue` finishes it; the plan step ran once and event seq has no gap |
 
 ```bash
 docker compose -f infra/docker-compose.yml up --build -d
@@ -351,8 +372,8 @@ The Gemini adapter now round-trips it
 ([ADR-0008](docs/adr/0008-typed-tools-approval-and-exactly-once-effects.md)).
 
 **Not yet verified:** the Kafka adapter against a broker, and OpenRouter end to end.
-**Not built yet:** authentication and multi-tenancy, delegation from a lead agent to specialist
-agents, and hybrid (keyword plus vector) retrieval. See the roadmap.
+**Not built yet:** authentication and multi-tenancy, parallel fan-out of a lead agent's
+tasks, memory shared across runs, and hybrid (keyword plus vector) retrieval. See the roadmap.
 
 ## Roadmap
 

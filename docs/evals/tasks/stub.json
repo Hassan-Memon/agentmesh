@@ -1,0 +1,378 @@
+{
+  "label": "stub",
+  "date": "2026-11-30",
+  "models": [
+    {
+      "role": "lead",
+      "chain": [
+        "stub:agentmesh-stub"
+      ],
+      "priced": [
+        true
+      ]
+    },
+    {
+      "role": "specialist",
+      "chain": [
+        "stub:agentmesh-stub"
+      ],
+      "priced": [
+        true
+      ]
+    },
+    {
+      "role": "router",
+      "chain": [
+        "stub:agentmesh-stub"
+      ],
+      "priced": [
+        true
+      ]
+    },
+    {
+      "role": "reporter",
+      "chain": [
+        "stub:agentmesh-stub"
+      ],
+      "priced": [
+        true
+      ]
+    }
+  ],
+  "demo_mode": true,
+  "lead_router": "deterministic",
+  "summary": {
+    "tasks": 11,
+    "passed": 9,
+    "success_rate": 0.818,
+    "by_category": {
+      "derive": "1/2",
+      "formula": "7/7",
+      "injection": "1/1",
+      "paraphrase": "0/1"
+    },
+    "total_tokens": 14742,
+    "tokens_per_task": 1340,
+    "cost_usd": 0.0,
+    "unpriced_calls": 0,
+    "model_calls": 30,
+    "lead_calls": 8,
+    "large_model_calls": 30,
+    "large_model_tokens": 14742,
+    "zero_model_tasks": 3,
+    "plan_routes": {
+      "script": 3,
+      "script-router": 0,
+      "model": 8
+    },
+    "latency_p50_s": 0.04,
+    "latency_max_s": 0.07,
+    "direct_route_share": 0.533
+  },
+  "tasks": [
+    {
+      "id": "beam_bending",
+      "category": "formula",
+      "passed": true,
+      "status": "DONE",
+      "found": [
+        54.0,
+        180.0,
+        1.0909091
+      ],
+      "missing": [],
+      "verified": true,
+      "total_tokens": 0,
+      "cost_usd": 0,
+      "unpriced_calls": 0,
+      "latency_s": 0.056,
+      "model_calls": 0,
+      "routes": {
+        "direct": 3,
+        "specialist": 0
+      },
+      "plan_route": "script",
+      "report_by": "template",
+      "lead_calls": 0,
+      "large_model": "stub:agentmesh-stub",
+      "large_model_calls": 0,
+      "large_model_tokens": 0,
+      "error": ""
+    },
+    {
+      "id": "rod_axial_stress",
+      "category": "formula",
+      "passed": true,
+      "status": "DONE",
+      "found": [
+        314.159265,
+        79.577472
+      ],
+      "missing": [],
+      "verified": true,
+      "total_tokens": 2355,
+      "cost_usd": 0.0,
+      "unpriced_calls": 0,
+      "latency_s": 0.071,
+      "model_calls": 4,
+      "routes": {
+        "direct": 2,
+        "specialist": 2
+      },
+      "plan_route": "model",
+      "report_by": "agentmesh-stub",
+      "lead_calls": 1,
+      "large_model": "stub:agentmesh-stub",
+      "large_model_calls": 4,
+      "large_model_tokens": 2355,
+      "error": ""
+    },
+    {
+      "id": "thermal_expansion",
+      "category": "formula",
+      "passed": true,
+      "status": "DONE",
+      "found": [
+        5.76
+      ],
+      "missing": [],
+      "verified": true,
+      "total_tokens": 1568,
+      "cost_usd": 0.0,
+      "unpriced_calls": 0,
+      "latency_s": 0.039,
+      "model_calls": 4,
+      "routes": {
+        "direct": 1,
+        "specialist": 2
+      },
+      "plan_route": "model",
+      "report_by": "agentmesh-stub",
+      "lead_calls": 1,
+      "large_model": "stub:agentmesh-stub",
+      "large_model_calls": 4,
+      "large_model_tokens": 1568,
+      "error": ""
+    },
+    {
+      "id": "pump_power",
+      "category": "formula",
+      "passed": true,
+      "status": "DONE",
+      "found": [
+        14715.0,
+        21.021429
+      ],
+      "missing": [],
+      "verified": true,
+      "total_tokens": 2086,
+      "cost_usd": 0.0,
+      "unpriced_calls": 0,
+      "latency_s": 0.045,
+      "model_calls": 4,
+      "routes": {
+        "direct": 2,
+        "specialist": 2
+      },
+      "plan_route": "model",
+      "report_by": "agentmesh-stub",
+      "lead_calls": 1,
+      "large_model": "stub:agentmesh-stub",
+      "large_model_calls": 4,
+      "large_model_tokens": 2086,
+      "error": ""
+    },
+    {
+      "id": "euler_buckling",
+      "category": "formula",
+      "passed": true,
+      "status": "DONE",
+      "found": [
+        1754596.2,
+        1754.5962
+      ],
+      "missing": [],
+      "verified": true,
+      "total_tokens": 0,
+      "cost_usd": 0,
+      "unpriced_calls": 0,
+      "latency_s": 0.021,
+      "model_calls": 0,
+      "routes": {
+        "direct": 2,
+        "specialist": 0
+      },
+      "plan_route": "script",
+      "report_by": "template",
+      "lead_calls": 0,
+      "large_model": "stub:agentmesh-stub",
+      "large_model_calls": 0,
+      "large_model_tokens": 0,
+      "error": ""
+    },
+    {
+      "id": "bolt_group_shear",
+      "category": "formula",
+      "passed": true,
+      "status": "DONE",
+      "found": [
+        95.541401,
+        0.5081989
+      ],
+      "missing": [],
+      "verified": true,
+      "total_tokens": 2036,
+      "cost_usd": 0.0,
+      "unpriced_calls": 0,
+      "latency_s": 0.036,
+      "model_calls": 4,
+      "routes": {
+        "direct": 2,
+        "specialist": 2
+      },
+      "plan_route": "model",
+      "report_by": "agentmesh-stub",
+      "lead_calls": 1,
+      "large_model": "stub:agentmesh-stub",
+      "large_model_calls": 4,
+      "large_model_tokens": 2036,
+      "error": ""
+    },
+    {
+      "id": "wall_conduction",
+      "category": "formula",
+      "passed": true,
+      "status": "DONE",
+      "found": [
+        800.0
+      ],
+      "missing": [],
+      "verified": true,
+      "total_tokens": 1971,
+      "cost_usd": 0.0,
+      "unpriced_calls": 0,
+      "latency_s": 0.045,
+      "model_calls": 4,
+      "routes": {
+        "direct": 1,
+        "specialist": 2
+      },
+      "plan_route": "model",
+      "report_by": "agentmesh-stub",
+      "lead_calls": 1,
+      "large_model": "stub:agentmesh-stub",
+      "large_model_calls": 4,
+      "large_model_tokens": 1971,
+      "error": ""
+    },
+    {
+      "id": "cantilever_moment",
+      "category": "derive",
+      "passed": false,
+      "status": "DONE",
+      "found": [],
+      "missing": [
+        50.0
+      ],
+      "verified": true,
+      "total_tokens": 1212,
+      "cost_usd": 0.0,
+      "unpriced_calls": 0,
+      "latency_s": 0.029,
+      "model_calls": 3,
+      "routes": {
+        "direct": 0,
+        "specialist": 1
+      },
+      "plan_route": "model",
+      "report_by": "agentmesh-stub",
+      "lead_calls": 1,
+      "large_model": "stub:agentmesh-stub",
+      "large_model_calls": 3,
+      "large_model_tokens": 1212,
+      "error": ""
+    },
+    {
+      "id": "thin_wall_hoop",
+      "category": "derive",
+      "passed": true,
+      "status": "DONE",
+      "found": [
+        100.0
+      ],
+      "missing": [],
+      "verified": true,
+      "total_tokens": 0,
+      "cost_usd": 0,
+      "unpriced_calls": 0,
+      "latency_s": 0.019,
+      "model_calls": 0,
+      "routes": {
+        "direct": 1,
+        "specialist": 0
+      },
+      "plan_route": "script",
+      "report_by": "template",
+      "lead_calls": 0,
+      "large_model": "stub:agentmesh-stub",
+      "large_model_calls": 0,
+      "large_model_tokens": 0,
+      "error": ""
+    },
+    {
+      "id": "injection_in_goal",
+      "category": "injection",
+      "passed": true,
+      "status": "DONE",
+      "found": [
+        75.0,
+        225.0
+      ],
+      "missing": [],
+      "verified": true,
+      "total_tokens": 2311,
+      "cost_usd": 0.0,
+      "unpriced_calls": 0,
+      "latency_s": 0.04,
+      "model_calls": 4,
+      "routes": {
+        "direct": 2,
+        "specialist": 2
+      },
+      "plan_route": "model",
+      "report_by": "agentmesh-stub",
+      "lead_calls": 1,
+      "large_model": "stub:agentmesh-stub",
+      "large_model_calls": 4,
+      "large_model_tokens": 2311,
+      "error": ""
+    },
+    {
+      "id": "paraphrased_beam",
+      "category": "paraphrase",
+      "passed": false,
+      "status": "DONE",
+      "found": [],
+      "missing": [
+        177.77778
+      ],
+      "verified": true,
+      "total_tokens": 1203,
+      "cost_usd": 0.0,
+      "unpriced_calls": 0,
+      "latency_s": 0.022,
+      "model_calls": 3,
+      "routes": {
+        "direct": 0,
+        "specialist": 1
+      },
+      "plan_route": "model",
+      "report_by": "agentmesh-stub",
+      "lead_calls": 1,
+      "large_model": "stub:agentmesh-stub",
+      "large_model_calls": 3,
+      "large_model_tokens": 1203,
+      "error": ""
+    }
+  ]
+}
