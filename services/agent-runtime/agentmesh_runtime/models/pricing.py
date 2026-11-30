@@ -62,6 +62,10 @@ class PriceTable:
                 self._prices[key] = Price(float(value["input"]), float(value["output"]))
 
     def lookup(self, provider: str, model: str) -> Price | None:
+        if provider == "anthropic-foundry":
+            # Claude on Microsoft Foundry is billed at the first-party API rates. The model id
+            # there is a deployment name; it is priced when it is named after the model.
+            return self._prices.get(f"{provider}:{model}") or self._prices.get(f"anthropic:{model}")
         if provider in LOCAL_PROVIDERS:
             return self._prices.get(f"{provider}:{model}", FREE)
         return self._prices.get(f"{provider}:{model}")

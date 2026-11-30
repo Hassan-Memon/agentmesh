@@ -137,6 +137,9 @@ class StubChatModel(BaseChatModel):
 
     @staticmethod
     def _answer_for(system: str, user: str) -> str:
+        if "workflow router" in system:
+            # The stub cannot read a goal, so it never picks a workflow: the lead plans.
+            return json.dumps({"workflow": None, "params": {}})
         if "lead planner" in system:
             return json.dumps(_stub_plan(user))
         if "engineering specialist" in system:

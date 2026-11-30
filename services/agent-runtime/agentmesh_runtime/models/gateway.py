@@ -33,8 +33,14 @@ from .pricing import Price, PriceTable
 
 log = logging.getLogger(__name__)
 
-KNOWN_PROVIDERS = frozenset({"stub", "openinfer", "ollama", "anthropic", *PROVIDER_BASE_URLS})
-ROLES = ("lead", "specialist")
+KNOWN_PROVIDERS = frozenset(
+    {"stub", "openinfer", "ollama", "anthropic", "anthropic-foundry", *PROVIDER_BASE_URLS}
+)
+# lead: plans (the large model). specialist: does the delegated work. router: the small
+# filter model that picks a prepared workflow. reporter: writes the final report. The last
+# two default to the specialist's chain: they are small-model jobs.
+ROLES = ("lead", "specialist", "router", "reporter")
+INHERITS = {"router": "specialist", "reporter": "specialist"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -164,6 +170,8 @@ class ModelGateway:
 
     def _build(self, role: str) -> ModelHandle:
         spec = getattr(self.settings, f"model_{role}", "") or ""
+        if not spec.strip() and role in INHERITS:
+            spec = getattr(self.settings, f"model_{INHERITS[role]}", "") or ""
         if self.settings.demo_mode or not spec.strip():
             # DEMO_MODE forces the stub for every role: no outbound calls, ever.
             ref = ModelRef("stub", "agentmesh-stub") if self.settings.demo_mode else self._default_ref
@@ -178,6 +186,18 @@ class ModelGateway:
         s = self.settings
         if ref.provider == "stub":
             return StubChatModel(model_name=ref.model)
+        if ref.provider == "anthropic-foundry":
+            if not s.anthropic_foundry_resource:
+                raise ValueError("provider anthropic-foundry requires ANTHROPIC_FOUNDRY_RESOURCE")
+            return AnthropicChatModel(
+                model=ref.model,
+                api_key=s.anthropic_foundry_api_key,
+                foundry_resource=s.anthropic_foundry_resource,
+                max_tokens=s.anthropic_max_tokens,
+                effort=s.anthropic_effort or None,
+                server_fallbacks=False,  # not available on Foundry
+                max_retries=min(s.llm_max_retries, 4),
+            )
         if ref.provider == "anthropic":
             return AnthropicChatModel(
                 model=ref.model,

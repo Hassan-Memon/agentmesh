@@ -6,6 +6,28 @@ All notable changes to AgentMesh are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added (decision routing, ADR-0011)
+- **Prepared workflows.** Reviewed JSON scripts (`agentmesh_runtime/workflows/`, `WORKFLOWS_DIR`)
+  for known operations: goal patterns, parameters, a typed task template, a report template.
+  Three ship: beam bending check, thin-wall hoop stress, Euler buckling load.
+- **`route` step** in the lead agent (`LEAD_ROUTER=off|deterministic|model`): an exact match
+  plans from the script with no model; a small router model can match reworded goals; otherwise
+  the lead model plans. A script run with a clean verification is reported from its template:
+  zero model calls end to end.
+- **`router` and `reporter` roles** (`MODEL_ROUTER`, `MODEL_REPORTER`), defaulting to the
+  specialist's model: the large model plans, the small model does the rest.
+- **Claude on Microsoft Foundry**: provider `anthropic-foundry`.
+- **Formulas are validated with the plan**, so a malformed one gets the model's repair attempt.
+- **Trace-based grading**: `eval_tasks.py --rescore` grades saved traces again without calling
+  a model. The suite has an eleventh task (a reworded known operation).
+- `infra/smoke.sh` scenarios 9 (prepared workflow, zero model calls) and 10 (budget stop,
+  runtime restart, continue).
+
+### Fixed
+- The budget gate now runs inside the graph before each node. The first version stopped the
+  run from the engine when the next node's start event arrived, by which time that node could
+  already have begun a model call or a read-only tool.
+
 ### Added (lead and specialist agents, ADR-0010)
 - **`lead` agent.** Plans an engineering goal as typed tasks (`calc`, `research`, `analysis`),
   delegates one task per graph step, verifies, and writes a report that cites board revisions.

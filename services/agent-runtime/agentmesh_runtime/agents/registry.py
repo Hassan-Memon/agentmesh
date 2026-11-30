@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from ..models.gateway import ModelGateway
     from ..tools.base import ToolExecutor, ToolRegistry
     from ..tools.notes import NotesStore
+    from .workflows import WorkflowLibrary
 
 
 @dataclass(slots=True)
@@ -41,6 +42,8 @@ class AgentDeps:
     # Logical model roles for multi-agent graphs (lead, specialist). `provider` is the provider
     # of `model`, so a role with no configuration of its own can fall back to it.
     models: ModelGateway = None  # type: ignore[assignment]
+    # Reviewed workflow scripts the lead agent may use instead of planning with a model.
+    workflows: WorkflowLibrary = None  # type: ignore[assignment]
     provider: str = ""
 
     def __post_init__(self) -> None:
@@ -57,6 +60,10 @@ class AgentDeps:
             self.tools = default_registry()
         if self.executor is None:
             self.executor = ToolExecutor(self.tools, timeout_seconds=self.settings.tool_timeout_seconds)
+        if self.workflows is None:
+            from .workflows import BUILTIN_DIR, WorkflowLibrary
+
+            self.workflows = WorkflowLibrary.load(BUILTIN_DIR, self.settings.workflows_dir)
         if self.models is None:
             provider = "stub" if isinstance(self.model, StubChatModel) else self.provider
             self.models = ModelGateway(self.settings, self.model, provider or self.settings.llm_provider)

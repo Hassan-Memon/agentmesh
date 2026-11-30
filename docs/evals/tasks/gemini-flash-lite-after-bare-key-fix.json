@@ -34,8 +34,17 @@
     "cost_usd": 0.0,
     "unpriced_calls": 2,
     "model_calls": 2,
-    "latency_p50_s": 2.03,
-    "latency_max_s": 2.03,
+    "lead_calls": 2,
+    "large_model_calls": 2,
+    "large_model_tokens": 1151,
+    "zero_model_tasks": 0,
+    "plan_routes": {
+      "script": 0,
+      "script-router": 0,
+      "model": 0
+    },
+    "latency_p50_s": 2.01,
+    "latency_max_s": 2.01,
     "direct_route_share": 1.0
   },
   "tasks": [
@@ -53,13 +62,20 @@
       "total_tokens": 1151,
       "cost_usd": 0.0,
       "unpriced_calls": 2,
-      "latency_s": 2.033,
+      "latency_s": 2.014,
       "model_calls": 2,
       "routes": {
         "direct": 2,
         "specialist": 0
       },
+      "plan_route": "",
+      "report_by": "",
+      "lead_calls": 2,
+      "large_model": "gemini:gemini-3.5-flash-lite",
+      "large_model_calls": 2,
+      "large_model_tokens": 1151,
       "error": ""
     }
-  ]
+  ],
+  "rescored": true
 }

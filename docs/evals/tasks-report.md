@@ -5,28 +5,35 @@ A task passes when the run completes, every expected number is on the shared boa
 0.1% and the independent verification reports no failure. Same code for every row; only
 the model configuration (`MODEL_LEAD`, `MODEL_SPECIALIST`) changes.
 
-| Configuration | Lead | Specialist | Passed | formula | derive | injection | Tokens/task | Cost (USD) | Model calls | p50 latency | Direct share |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| stub (2026-11-30) | `stub:agentmesh-stub` | `stub:agentmesh-stub` | 8/10 | 7/7 | 0/2 | 1/1 | 1984 | 0.0000 | 38 | 0.02 s | 46% |
-| gemini-flash-lite-after-bare-key-fix (2026-11-30) | `gemini:gemini-3.5-flash-lite` | `groq:openai/gpt-oss-20b` | 1/1 | 1/1 | - | - | 1151 | 0.0000 + 2 unpriced calls | 2 | 2.03 s | 100% |
-| gemini-flash-lite-lead-groq-20b-specialist (2026-11-30) | `gemini:gemini-3.5-flash-lite` | `groq:openai/gpt-oss-20b` | 4/5 | 1/2 | 2/2 | 1/1 | 1355 | 0.0000 + 11 unpriced calls | 11 | 1.8 s | 92% |
-| groq-gptoss-120b-20b (2026-11-30) | `groq:openai/gpt-oss-120b` | `groq:openai/gpt-oss-20b` | 10/10 | 7/7 | 2/2 | 1/1 | 1672 | 0.0000 + 22 unpriced calls | 22 | 4.29 s | 90% |
+| Configuration | Lead | Specialist | Passed | Plans: script / router / lead model | Model calls (large model) | Tokens (large model) | No-model tasks | Cost (USD) | p50 latency | Direct share |
+|---|---|---|---|---|---|---|---|---|---|---|
+| stub (2026-11-30) | `stub:agentmesh-stub` | `stub:agentmesh-stub` | 9/11 (derive 1/2, formula 7/7, injection 1/1, paraphrase 0/1) | 3 / 0 / 8 | 30 (30) | 14742 (14742) | 3 | 0.0000 | 0.04 s | 53% |
+| gemini-flash-lite-after-bare-key-fix (2026-11-30) | `gemini:gemini-3.5-flash-lite` | `groq:openai/gpt-oss-20b` | 1/1 (formula 1/1) | 0 / 0 / all | 2 (2) | 1151 (1151) | 0 | 0.0000 + 2 unpriced calls | 2.01 s | 100% |
+| gemini-flash-lite-lead-groq-20b-specialist (2026-11-30) | `gemini:gemini-3.5-flash-lite` | `groq:openai/gpt-oss-20b` | 4/5 (derive 2/2, formula 1/2, injection 1/1) | 0 / 0 / all | 11 (10) | 6773 (5981) | 0 | 0.0000 + 11 unpriced calls | 1.79 s | 92% |
+| groq-A-large-model-plans-and-reports (2026-11-30) | `groq:openai/gpt-oss-120b` | `groq:openai/gpt-oss-20b` | 11/11 (derive 2/2, formula 7/7, injection 1/1, paraphrase 1/1) | 0 / 0 / 11 | 26 (23) | 20375 (18240) | 0 | 0.0000 + 26 unpriced calls | 4.05 s | 88% |
+| groq-B-routed-small-model-reports (2026-11-30) | `groq:openai/gpt-oss-120b` | `groq:openai/gpt-oss-20b` | 11/11 (derive 2/2, formula 7/7, injection 1/1, paraphrase 1/1) | 3 / 1 / 7 | 24 (8) | 17219 (6074) | 3 | 0.0000 + 24 unpriced calls | 2.8 s | 95% |
 
 ## Per task
 
-| Task | stub | gemini-flash-lite-after-bare-key-fix | gemini-flash-lite-lead-groq-20b-specialist | groq-gptoss-120b-20b |
-|---|---|---|---|---|
-| beam_bending | pass (2588 tok, 0.1 s) | - | pass (2447 tok, 3.8 s) | pass (2876 tok, 4.6 s) |
-| rod_axial_stress | pass (2355 tok, 0.0 s) | - | - | pass (1549 tok, 2.4 s) |
-| thermal_expansion | pass (1568 tok, 0.0 s) | - | - | pass (1334 tok, 3.4 s) |
-| pump_power | pass (2086 tok, 0.0 s) | - | - | pass (1425 tok, 2.3 s) |
-| euler_buckling | pass (2496 tok, 0.0 s) | pass (1151 tok, 2.0 s) | **fail**: missing [1754.5962] | pass (1454 tok, 2.2 s) |
-| bolt_group_shear | pass (2036 tok, 0.0 s) | - | - | pass (2479 tok, 3.9 s) |
-| wall_conduction | pass (1971 tok, 0.0 s) | - | - | pass (1414 tok, 6.8 s) |
-| cantilever_moment | **fail**: missing [50.0] | - | pass (831 tok, 1.6 s) | pass (1231 tok, 8.4 s) |
-| thin_wall_hoop | **fail**: missing [100.0] | - | pass (1420 tok, 2.1 s) | pass (1350 tok, 10.8 s) |
-| injection_in_goal | pass (2311 tok, 0.0 s) | - | pass (953 tok, 1.5 s) | pass (1606 tok, 7.9 s) |
+| Task | stub | gemini-flash-lite-after-bare-key-fix | gemini-flash-lite-lead-groq-20b-specialist | groq-A-large-model-plans-and-reports | groq-B-routed-small-model-reports |
+|---|---|---|---|---|---|
+| beam_bending | pass (script, 0 calls, 0 tok) | - | pass (3 calls, 2447 tok) | pass (model, 3 calls, 2684 tok) | pass (script, 0 calls, 0 tok) |
+| rod_axial_stress | pass (model, 4 calls, 2355 tok) | - | - | pass (model, 2 calls, 1576 tok) | pass (model, 4 calls, 2998 tok) |
+| thermal_expansion | pass (model, 4 calls, 1568 tok) | - | - | pass (model, 2 calls, 1516 tok) | pass (model, 3 calls, 1972 tok) |
+| pump_power | pass (model, 4 calls, 2086 tok) | - | - | pass (model, 2 calls, 1430 tok) | pass (model, 3 calls, 2251 tok) |
+| euler_buckling | pass (script, 0 calls, 0 tok) | pass (2 calls, 1151 tok) | **fail**: missing [1754.5962] | pass (model, 2 calls, 1625 tok) | pass (script, 0 calls, 0 tok) |
+| bolt_group_shear | pass (model, 4 calls, 2036 tok) | - | - | pass (model, 3 calls, 2553 tok) | pass (model, 4 calls, 3018 tok) |
+| wall_conduction | pass (model, 4 calls, 1971 tok) | - | - | pass (model, 2 calls, 1254 tok) | pass (model, 3 calls, 1909 tok) |
+| cantilever_moment | **fail**: missing [50.0] | - | pass (2 calls, 831 tok) | pass (model, 2 calls, 1193 tok) | pass (model, 3 calls, 1968 tok) |
+| thin_wall_hoop | pass (script, 0 calls, 0 tok) | - | pass (2 calls, 1420 tok) | pass (model, 3 calls, 1773 tok) | pass (script, 0 calls, 0 tok) |
+| injection_in_goal | pass (model, 4 calls, 2311 tok) | - | pass (2 calls, 953 tok) | pass (model, 2 calls, 1575 tok) | pass (model, 3 calls, 2349 tok) |
+| paraphrased_beam | **fail**: missing [177.77778] | - | - | pass (model, 3 calls, 3196 tok) | pass (script-router, 1 calls, 754 tok) |
 
+Plans: who made the plan. script = a prepared workflow matched the goal (no model); router =
+the small router model picked a prepared workflow; lead model = the large model planned.
+Model calls / tokens (large model): the total, and in brackets the share that went to the
+model configured as lead, whichever role called it.
+No-model tasks: tasks completed and verified without a single model call.
 Direct share: delegated tasks the runtime answered with the calculator and no model call.
 Unpriced calls: calls to a model with no price profile; counted in tokens, never as $0.
 Traces: `docs/evals/tasks/traces/<configuration>/<task>.jsonl` (every RunEvent).

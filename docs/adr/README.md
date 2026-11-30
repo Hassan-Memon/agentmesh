@@ -15,6 +15,7 @@ never edited after acceptance (supersede with a new ADR instead).
 | [0008](0008-typed-tools-approval-and-exactly-once-effects.md) | Typed tools, approval before writes, and exactly-once effects |
 | [0009](0009-knowledge-ingestion-and-measured-relevance.md) | Real embeddings, idempotent ingestion, and relevance that is measured |
 | [0010](0010-lead-specialist-model-roles-and-safe-continue.md) | Lead and specialist agents, model roles, cost budgets and safe continue |
+| [0011](0011-decision-routing-prepared-workflows-and-small-model-roles.md) | Decision routing: prepared workflows, a router model, and small-model roles |
 
 Template for new records:
 

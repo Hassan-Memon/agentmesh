@@ -71,6 +71,7 @@ def lead_engine(
     settings = runtime.settings.model_copy(
         update={
             "demo_mode": False,
+            "lead_router": "off",
             "model_lead": f"stub:{lead.model_name}",
             "model_specialist": f"stub:{specialist.model_name}",
             **overrides,
@@ -78,7 +79,8 @@ def lead_engine(
     )
     gateway = ModelGateway(settings, StubChatModel(), "stub")
     gateway.role("lead").chain[0].chat = lead
-    gateway.role("specialist").chain[0].chat = specialist
+    for role in ("specialist", "router", "reporter"):
+        gateway.role(role).chain[0].chat = specialist
     deps = AgentDeps(
         settings=settings,
         model=StubChatModel(),
@@ -106,7 +108,10 @@ def tool_calls(events: list[dict]) -> list[str]:
 
 
 async def test_lead_and_specialist_complete_the_beam_check(runtime: Runtime) -> None:
-    events = await collect(runtime.engine.start_run("l1", "lead", GOAL))
+    engine = lead_engine(
+        runtime, lead=Recorder(model_name="lead-a"), specialist=Recorder(model_name="spec-b")
+    )
+    events = await collect(engine.start_run("l1", "lead", GOAL))
     assert events[-1]["type"] == "DONE", events[-1]
     out = events[-1]["payload"]["output"]
     entries = out["shared"]["entries"]
@@ -136,9 +141,10 @@ async def test_calc_tasks_bypass_the_model(runtime: Runtime) -> None:
     )
     events = await collect(engine.start_run("l2", "lead", GOAL))
     assert events[-1]["type"] == "DONE"
-    # lead: plan + report. specialist: research + analysis. The three formulas: no model at all.
-    assert len(Recorder.calls["lead-a"]) == 2
-    assert len(Recorder.calls["spec-b"]) == 2
+    # The large model plans, once. The small model does the rest: research, analysis and the
+    # report. The three formulas: no model at all.
+    assert len(Recorder.calls["lead-a"]) == 1
+    assert len(Recorder.calls["spec-b"]) == 3
     delegations = events[-1]["payload"]["output"]["delegations"]
     assert [d["model"] for d in delegations if d["route"] == "direct"] == ["calculator"] * 3
 
@@ -149,7 +155,7 @@ async def test_contexts_are_private(runtime: Runtime) -> None:
     )
     await collect(engine.start_run("l3", "lead", GOAL))
 
-    research, analysis = Recorder.calls["spec-b"]
+    research, analysis, report_call = Recorder.calls["spec-b"]
     for messages in (research, analysis):
         text = " ".join(str(m.content) for m in messages)
         assert "lead planner" not in text  # never the lead's prompt
@@ -160,7 +166,6 @@ async def test_contexts_are_private(runtime: Runtime) -> None:
     assert set(analysis_packet["board"]) == {"stress_mpa", "utilization"}
     assert analysis_packet["board"]["utilization"]["rev"] == 4
 
-    plan_call, report_call = Recorder.calls["lead-a"]
     report_text = " ".join(str(m.content) for m in report_call)
     assert "engineering specialist" not in report_text  # never a specialist's prompt
     research_passages = json.loads(str(research[-1].content)).get("passages") or []
@@ -181,6 +186,7 @@ async def test_switching_models_is_configuration(runtime: Runtime) -> None:
         assert {(r["role"], r["model"]) for r in cost} == {
             ("lead", f"stub:{lead_name}"),
             ("specialist", f"stub:{spec_name}"),
+            ("reporter", f"stub:{spec_name}"),
         }
         served = {m for e in events if e["type"] == "TOKEN_USAGE" for m in e["payload"].get("models", [])}
         assert served == {lead_name, spec_name}
@@ -321,6 +327,136 @@ async def test_refusal_falls_back_to_the_next_model() -> None:
         fake.to_result(SimpleNamespace(stop_reason="refusal", stop_details=None))
 
 
+# ----------------------------------------------------------------- decision routing
+
+PARAPHRASE = (
+    "Beam, simply supported, 8 metres long, carrying 10 kN per metre. Z = 450000 mm3 and the "
+    "bending limit is 165 MPa. Is it adequate?"
+)
+
+
+async def test_known_goal_runs_from_the_script_with_no_model_at_all(runtime: Runtime) -> None:
+    engine = lead_engine(
+        runtime,
+        lead=Recorder(model_name="lead-a"),
+        specialist=Recorder(model_name="spec-b"),
+        lead_router="deterministic",
+    )
+    events = await collect(engine.start_run("wf1", "lead", GOAL))
+    out = events[-1]["payload"]["output"]
+    assert events[-1]["type"] == "DONE"
+    assert out["plan_route"] == "script" and out["report_by"] == "template" and out["model_calls"] == 0
+    assert out["workflow"]["name"] == "beam_bending_check"
+    assert out["workflow"]["params"]["span_m"] == 6.0
+    assert Recorder.calls == {}  # neither model was called
+    assert not [e for e in events if e["type"] == "TOKEN_USAGE"]
+    assert out["shared"]["entries"]["utilization"]["value"]["value"] == pytest.approx(180 / 165)
+    assert out["verification"]["pass"] == 3
+    assert "FAILS in bending" in out["answer"] and "[stress_mpa rev 2]" in out["answer"]
+    assert [e["node"] for e in events if e["type"] == "NODE_STARTED"][:2] == ["route", "delegate"]
+
+
+class RouterStub(Recorder):
+    """A small model that answers the router prompt with a fixed decision."""
+
+    decision: dict = {}
+
+    def _answer_for(self, system: str, user: str) -> str:  # type: ignore[override]
+        if "workflow router" in system:
+            return json.dumps(self.decision)
+        return StubChatModel._answer_for(system, user)
+
+
+async def test_router_model_picks_the_script_for_a_paraphrased_goal(runtime: Runtime) -> None:
+    decision = {
+        "workflow": "beam_bending_check",
+        "params": {"span_m": 8, "load_kn_m": 10, "section_modulus_mm3": 450000, "allowable_mpa": 165},
+    }
+    small = RouterStub(model_name="small", decision=decision)
+    engine = lead_engine(runtime, lead=Recorder(model_name="lead-a"), specialist=small, lead_router="model")
+    events = await collect(engine.start_run("wf2", "lead", PARAPHRASE))
+    out = events[-1]["payload"]["output"]
+    assert out["plan_route"] == "script-router"
+    assert "lead-a" not in Recorder.calls  # the large model was never needed
+    assert len(Recorder.calls["small"]) == 1  # one cheap call: the routing decision
+    catalog = json.loads(str(Recorder.calls["small"][0][-1].content))["workflows"]
+    assert {w["workflow"] for w in catalog} >= {"beam_bending_check", "euler_buckling_load"}
+    entries = out["shared"]["entries"]
+    assert entries["moment_knm"]["value"]["value"] == pytest.approx(80.0)
+    assert entries["utilization"]["value"]["value"] == pytest.approx(80e6 / 450000 / 165)
+
+
+@pytest.mark.parametrize(
+    "decision",
+    [
+        {"workflow": None, "params": {}},
+        {"workflow": "no_such_workflow", "params": {}},
+        {"workflow": "beam_bending_check", "params": {"span_m": 8}},  # parameters missing
+        {"workflow": "beam_bending_check", "params": "all of them"},  # not the contract
+    ],
+)
+async def test_a_router_answer_that_cannot_be_used_falls_back_to_the_lead(runtime: Runtime, decision) -> None:
+    small = RouterStub(model_name="small", decision=decision)
+    engine = lead_engine(runtime, lead=Recorder(model_name="lead-a"), specialist=small, lead_router="model")
+    events = await collect(engine.start_run("wf3", "lead", PARAPHRASE))
+    assert events[-1]["type"] == "DONE"
+    assert events[-1]["payload"]["output"]["plan_route"] == "model"
+    assert len(Recorder.calls["lead-a"]) == 1  # the lead planned
+
+
+def test_workflow_library_rejects_a_script_that_cannot_make_a_valid_plan(tmp_path) -> None:
+    from agentmesh_runtime.agents.workflows import BUILTIN_DIR, WorkflowLibrary
+
+    good = json.loads((BUILTIN_DIR / "thin_wall_hoop_stress.json").read_text(encoding="utf-8"))
+    (tmp_path / "ok.json").write_text(json.dumps({**good, "name": "my_hoop"}), encoding="utf-8")
+    bad = {**good, "name": "broken"}
+    bad["tasks"] = [{**good["tasks"][0], "expression": "$no_such_parameter * 2"}]
+    (tmp_path / "bad.json").write_text(json.dumps(bad), encoding="utf-8")
+    (tmp_path / "junk.json").write_text("{not json", encoding="utf-8")
+    library = WorkflowLibrary.load(BUILTIN_DIR, tmp_path)
+    assert "my_hoop" in library.names() and "broken" not in library.names()
+    assert len(library.names()) == 4
+    # recognised but a parameter is missing from the text: not a deterministic match
+    assert library.match("thin-walled vessel, hoop stress at 2 MPa?") is None
+
+
+def test_foundry_provider_uses_the_same_adapter_and_prices() -> None:
+    import anthropic
+
+    settings = Settings(
+        demo_mode=False,
+        model_lead="anthropic-foundry:claude-opus-5-5",
+        anthropic_foundry_resource="my-resource",
+        anthropic_foundry_api_key="test",
+        _env_file=None,
+    )
+    target = ModelGateway(settings, StubChatModel(), "stub").role("lead").chain[0]
+    assert isinstance(target.chat, AnthropicChatModel)
+    assert isinstance(target.chat._async(), anthropic.AsyncAnthropicFoundry)
+    beta, kwargs = target.chat.request_kwargs([SystemMessage(content="x")])
+    assert beta is False and "fallbacks" not in kwargs  # server-side fallback is not on Foundry
+    assert target.price is not None and target.price.input_per_mtok == 4.0
+    with pytest.raises(ValueError, match="ANTHROPIC_FOUNDRY_RESOURCE"):
+        ModelGateway(
+            Settings(demo_mode=False, model_lead="anthropic-foundry:x", _env_file=None),
+            StubChatModel(),
+            "stub",
+        ).role("lead")
+
+
+def test_router_and_reporter_default_to_the_small_model() -> None:
+    settings = Settings(demo_mode=False, model_lead="stub:big", model_specialist="stub:small", _env_file=None)
+    gateway = ModelGateway(settings, StubChatModel(), "stub")
+    assert [str(gateway.role(r).primary) for r in ("lead", "specialist", "router", "reporter")] == [
+        "stub:big",
+        "stub:small",
+        "stub:small",
+        "stub:small",
+    ]
+    explicit = settings.model_copy(update={"model_reporter": "stub:big"})
+    assert str(ModelGateway(explicit, StubChatModel(), "stub").role("reporter").primary) == "stub:big"
+
+
 # ----------------------------------------------------------------- budgets, cancel, resume
 
 
@@ -333,7 +469,7 @@ async def test_cost_budget_stops_then_continue_finishes_without_repaying(runtime
         model_pricing_json=pricing,
     )
     # Re-read prices from the overridden settings for the injected models.
-    for role in ("lead", "specialist"):
+    for role in ("lead", "specialist", "reporter"):
         target = engine.deps.models.role(role).chain[0]
         target.price = engine.deps.models.prices.lookup("stub", target.ref.model)
 
@@ -342,7 +478,10 @@ async def test_cost_budget_stops_then_continue_finishes_without_repaying(runtime
     payload = first[-1]["payload"]
     assert "cost budget exceeded" in payload["error"] and payload["resumable"] is True
     assert payload["cost_usd"] > 0.01
-    assert len(Recorder.calls["pricey-lead"]) == 1  # the plan; stopped before the next node
+    assert len(Recorder.calls["pricey-lead"]) == 1  # the plan
+    # The gate is inside the graph: the next step never began, so nothing else was called.
+    assert "pricey-spec" not in Recorder.calls
+    assert [e["node"] for e in first if e["type"] == "NODE_STARTED"] == ["route", "plan"]
 
     second = await collect(
         engine.resume_run("cb1", approved=False, resume_payload={"mode": "continue", "max_cost_usd": 10.0})
@@ -350,7 +489,7 @@ async def test_cost_budget_stops_then_continue_finishes_without_repaying(runtime
     assert second[0]["type"] == "RESUMED" and second[0]["payload"]["from"] == ["delegate"]
     assert second[-1]["type"] == "DONE"
     # The plan step was checkpointed before the stop, so it was not run (or paid for) again.
-    assert len(Recorder.calls["pricey-lead"]) == 2  # plan once + the report
+    assert len(Recorder.calls["pricey-lead"]) == 1  # still once: the plan was not run again
     assert tool_calls(second) == ["t1", "t2", "t3", "t4", "t5"]
 
 
@@ -456,6 +595,41 @@ def test_bare_reference_to_an_earlier_key_is_normalised() -> None:
     assert plan.tasks[1].expression == "{pcr_n} / 1000" and plan.tasks[1].reads == ["pcr_n"]
     assert plan.tasks[2].expression == "{pcr_kn} + e"  # braces kept, constant untouched
     assert plan.tasks[0].expression == "pi**2 * 2"
+
+
+def test_formula_defects_are_caught_when_the_plan_is_validated() -> None:
+    """Regressions from the task suite: gpt-oss-120b wrote `{2.5}**2 * {12}`."""
+    task = {"id": "t1", "kind": "calc", "instruction": "power", "output_key": "p"}
+    plan = Plan.model_validate({"goal": "heater", "tasks": [{**task, "expression": "{2.5}**2 * {12}"}]})
+    assert plan.tasks[0].expression == "(2.5)**2 * (12)" and plan.tasks[0].reads == []
+    # A formula that can never be evaluated is a validation error, so the model gets its repair.
+    for bad in ("2.5 squared times 12", "power(2.5, 2)", "[1, 2]", "2 +"):
+        with pytest.raises(ValueError, match="cannot be evaluated"):
+            Plan.model_validate({"goal": "heater", "tasks": [{**task, "expression": bad}]})
+    # Value-dependent errors are not plan defects: with real board values this may be fine.
+    two = [
+        {**task, "expression": "4 - 3"},
+        {**task, "id": "t2", "output_key": "q", "expression": "1 / ({p} - 1)"},
+    ]
+    assert len(Plan.model_validate({"goal": "heater", "tasks": two}).tasks) == 2
+
+
+async def test_a_bad_formula_is_repaired_by_the_model_before_anything_runs(runtime: Runtime) -> None:
+    class FixesOnRepair(Recorder):
+        def _answer_for(self, system: str, user: str) -> str:  # type: ignore[override]
+            task = {"id": "t1", "kind": "calc", "instruction": "power", "output_key": "power_w", "unit": "W"}
+            expression = "2.5**2 * 12" if "did not validate" in user else "2.5 squared times 12"
+            return json.dumps({"goal": "heater", "tasks": [{**task, "expression": expression}]})
+
+    engine = lead_engine(
+        runtime, lead=FixesOnRepair(model_name="lead-a"), specialist=Recorder(model_name="s")
+    )
+    events = await collect(engine.start_run("fr1", "lead", "Power of 2.5 A through 12 ohm?"))
+    out = events[-1]["payload"]["output"]
+    assert events[-1]["type"] == "DONE" and out["verification"]["ok"] is True
+    assert out["shared"]["entries"]["power_w"]["value"]["value"] == pytest.approx(75.0)
+    repair = Recorder.calls["lead-a"][1][-1].content
+    assert "cannot be evaluated" in repair and "cannot parse expression" in repair
 
 
 def test_board_is_compare_and_set() -> None:

@@ -42,6 +42,8 @@ class Task(BaseModel):
         if self.kind == "calc" and not (self.expression or "").strip():
             raise ValueError(f"task {self.id}: a calc task needs an expression")
         if self.expression:
+            # `{2.5}` is a number in board-reference braces (seen from gpt-oss-120b): unambiguous.
+            self.expression = _BRACED_NUMBER_RE.sub(lambda m: f"({m.group(1)})", self.expression)
             # A calc task reads exactly the keys it references.
             for name in PLACEHOLDER_RE.findall(self.expression):
                 if name not in self.reads:
@@ -68,11 +70,42 @@ class Plan(BaseModel):
                 for name in PLACEHOLDER_RE.findall(task.expression):
                     if name not in task.reads:
                         task.reads.append(name)
+            if task.kind == "calc":
+                problem = formula_problem(task.expression or "")
+                if problem:
+                    raise ValueError(
+                        f"task {task.id}: the expression cannot be evaluated ({problem}). Use numbers, "
+                        "operators, the listed functions and {key} references to earlier tasks only"
+                    )
             missing = [k for k in task.reads if k not in produced]
             if missing:
                 raise ValueError(f"task {task.id} reads {missing} before any earlier task writes them")
             produced.add(task.output_key)
         return self
+
+
+_BRACED_NUMBER_RE = re.compile(r"\{\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*\}")
+# Calculator errors that depend on the values, not on how the formula is written.
+_VALUE_ERRORS = ("division by zero", "math error", "result is", "exponent too large")
+
+
+def formula_problem(expression: str) -> str:
+    """Why a formula can never be evaluated, or "" if it is well formed.
+
+    The formula is evaluated once with every board reference replaced by 1.0. A syntax error or
+    an unknown name is a defect of the plan and is reported here, at validation, where the
+    model still has its repair attempt; before this check it surfaced only when the task ran.
+    Errors that depend on the real values (division by zero, overflow) are not plan defects.
+    """
+    from ..tools.base import ToolError
+    from ..tools.calculator import evaluate
+
+    try:
+        evaluate(PLACEHOLDER_RE.sub("(1.0)", expression))
+    except ToolError as exc:
+        message = str(exc)
+        return "" if message.startswith(_VALUE_ERRORS) else message
+    return ""
 
 
 def _brace_known_keys(expression: str, produced: set[str]) -> str:

@@ -42,6 +42,14 @@ class TaskResult:
     latency_s: float
     model_calls: int
     routes: dict[str, int]
+    # Who planned (script | script-router | model), who wrote the report, and how many of the
+    # model calls went to the large (lead) model.
+    plan_route: str = ""
+    report_by: str = ""
+    lead_calls: int = 0
+    large_model: str = ""
+    large_model_calls: int = 0
+    large_model_tokens: int = 0
     error: str = ""
     trace: list[dict[str, Any]] = field(default_factory=list)
 
@@ -76,9 +84,25 @@ async def run_task(
             events.append(event)
     except Exception as exc:  # noqa: BLE001 - a crash is a failed task, recorded with its message
         error = f"{type(exc).__name__}: {exc}"
-    latency = time.perf_counter() - started
+    return score(task, events, tolerance, latency_s=time.perf_counter() - started, error=error)
+
+
+def score(
+    task: dict[str, Any],
+    events: list[dict[str, Any]],
+    tolerance: float,
+    *,
+    latency_s: float | None = None,
+    error: str = "",
+) -> TaskResult:
+    """Grade one run from its event trace alone.
+
+    Everything in a TaskResult comes from the trace, so a saved trace can be graded again after
+    the suite or the grader changes, without calling (and paying for) the models a second time.
+    """
     last = events[-1] if events else {}
-    record = engine.store.get(run_id)
+    if latency_s is None:
+        latency_s = _span_seconds(events)
     output = (last.get("payload") or {}).get("output") or {}
     found, missing = grade(task["expect"], board_numbers(output), tolerance)
     verification = output.get("verification") or {}
@@ -86,7 +110,14 @@ async def run_task(
     if status != "DONE" and not error:
         error = str((last.get("payload") or {}).get("error") or status)
     verified = verification.get("ok") if verification else None
-    calls = sum(row.get("calls", 0) for row in (output.get("cost") or {}).get("by_model", []))
+    rows = (output.get("cost") or {}).get("by_model", [])
+    calls = sum(row.get("calls", 0) for row in rows)
+    lead_calls = sum(row.get("calls", 0) for row in rows if row.get("role") == "lead")
+    # The large model is whatever the lead role is configured with; count its work by model
+    # id, so a report written by the same large model under another role is counted too.
+    large = next((m["chain"][0] for m in output.get("models") or [] if m.get("role") == "lead"), "")
+    large_rows = [row for row in rows if row.get("model") == large]
+    usage_events = [e for e in events if e.get("type") == "TOKEN_USAGE"]
     return TaskResult(
         id=task["id"],
         category=task.get("category", ""),
@@ -95,12 +126,18 @@ async def run_task(
         found=found,
         missing=missing,
         verified=verified,
-        total_tokens=int(record.usage["total_tokens"]) if record else 0,
-        cost_usd=float(record.cost_usd) if record else 0.0,
-        unpriced_calls=int(record.unpriced_calls) if record else 0,
-        latency_s=round(latency, 3),
+        total_tokens=sum(int((e.get("usage") or {}).get("total_tokens", 0)) for e in usage_events),
+        cost_usd=round(sum((e["payload"].get("cost_usd") or 0.0) for e in usage_events), 8),
+        unpriced_calls=sum(int(e["payload"].get("unpriced_calls") or 0) for e in usage_events),
+        latency_s=round(latency_s, 3),
         model_calls=calls,
         routes=output.get("routes") or {},
+        plan_route=str(output.get("plan_route") or ""),
+        report_by=str(output.get("report_by") or ""),
+        lead_calls=lead_calls,
+        large_model=large,
+        large_model_calls=sum(row.get("calls", 0) for row in large_rows),
+        large_model_tokens=sum(row.get("tokens", 0) for row in large_rows),
         error=error[:500],
         trace=events,
     )
@@ -139,10 +176,30 @@ def summarize(results: list[TaskResult]) -> dict[str, Any]:
         "cost_usd": round(sum(r.cost_usd for r in results), 6),
         "unpriced_calls": sum(r.unpriced_calls for r in results),
         "model_calls": sum(r.model_calls for r in results),
+        "lead_calls": sum(r.lead_calls for r in results),
+        "large_model_calls": sum(r.large_model_calls for r in results),
+        "large_model_tokens": sum(r.large_model_tokens for r in results),
+        "zero_model_tasks": sum(1 for r in results if r.status == "DONE" and r.model_calls == 0),
+        "plan_routes": {
+            route: sum(1 for r in results if r.plan_route == route)
+            for route in ("script", "script-router", "model")
+        },
         "latency_p50_s": round(statistics.median(latencies), 2),
         "latency_max_s": round(max(latencies), 2),
         "direct_route_share": round(direct / delegated, 3) if delegated else 0.0,
     }
+
+
+def _span_seconds(events: list[dict[str, Any]]) -> float:
+    """Wall time between the first and last event of a trace."""
+    from datetime import datetime
+
+    if len(events) < 2:
+        return 0.0
+    first, last = (
+        datetime.fromisoformat(e["timestamp"].replace("Z", "+00:00")) for e in (events[0], events[-1])
+    )
+    return (last - first).total_seconds()
 
 
 def result_rows(results: list[TaskResult]) -> list[dict[str, Any]]:

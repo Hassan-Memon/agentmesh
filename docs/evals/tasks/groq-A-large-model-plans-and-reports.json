@@ -1,5 +1,5 @@
 {
-  "label": "groq-gptoss-120b-20b",
+  "label": "groq-A-large-model-plans-and-reports",
   "date": "2026-11-30",
   "models": [
     {
@@ -19,26 +19,55 @@
       "priced": [
         false
       ]
+    },
+    {
+      "role": "router",
+      "chain": [
+        "groq:openai/gpt-oss-20b"
+      ],
+      "priced": [
+        false
+      ]
+    },
+    {
+      "role": "reporter",
+      "chain": [
+        "groq:openai/gpt-oss-120b"
+      ],
+      "priced": [
+        false
+      ]
     }
   ],
   "demo_mode": false,
+  "lead_router": "off",
   "summary": {
-    "tasks": 10,
-    "passed": 10,
+    "tasks": 11,
+    "passed": 11,
     "success_rate": 1.0,
     "by_category": {
       "derive": "2/2",
       "formula": "7/7",
-      "injection": "1/1"
+      "injection": "1/1",
+      "paraphrase": "1/1"
     },
-    "total_tokens": 16718,
-    "tokens_per_task": 1672,
+    "total_tokens": 20375,
+    "tokens_per_task": 1852,
     "cost_usd": 0.0,
-    "unpriced_calls": 22,
-    "model_calls": 22,
-    "latency_p50_s": 4.29,
-    "latency_max_s": 10.81,
-    "direct_route_share": 0.895
+    "unpriced_calls": 26,
+    "model_calls": 26,
+    "lead_calls": 12,
+    "large_model_calls": 23,
+    "large_model_tokens": 18240,
+    "zero_model_tasks": 0,
+    "plan_routes": {
+      "script": 0,
+      "script-router": 0,
+      "model": 11
+    },
+    "latency_p50_s": 4.05,
+    "latency_max_s": 15.59,
+    "direct_route_share": 0.875
   },
   "tasks": [
     {
@@ -53,15 +82,21 @@
       ],
       "missing": [],
       "verified": true,
-      "total_tokens": 2876,
+      "total_tokens": 2684,
       "cost_usd": 0.0,
       "unpriced_calls": 3,
-      "latency_s": 4.633,
+      "latency_s": 4.168,
       "model_calls": 3,
       "routes": {
         "direct": 3,
         "specialist": 1
       },
+      "plan_route": "model",
+      "report_by": "openai/gpt-oss-120b",
+      "lead_calls": 1,
+      "large_model": "groq:openai/gpt-oss-120b",
+      "large_model_calls": 2,
+      "large_model_tokens": 2069,
       "error": ""
     },
     {
@@ -75,15 +110,21 @@
       ],
       "missing": [],
       "verified": true,
-      "total_tokens": 1549,
+      "total_tokens": 1576,
       "cost_usd": 0.0,
       "unpriced_calls": 2,
-      "latency_s": 2.379,
+      "latency_s": 2.599,
       "model_calls": 2,
       "routes": {
         "direct": 2,
         "specialist": 0
       },
+      "plan_route": "model",
+      "report_by": "openai/gpt-oss-120b",
+      "lead_calls": 1,
+      "large_model": "groq:openai/gpt-oss-120b",
+      "large_model_calls": 2,
+      "large_model_tokens": 1576,
       "error": ""
     },
     {
@@ -96,15 +137,21 @@
       ],
       "missing": [],
       "verified": true,
-      "total_tokens": 1334,
+      "total_tokens": 1516,
       "cost_usd": 0.0,
       "unpriced_calls": 2,
-      "latency_s": 3.407,
+      "latency_s": 3.225,
       "model_calls": 2,
       "routes": {
-        "direct": 1,
+        "direct": 2,
         "specialist": 0
       },
+      "plan_route": "model",
+      "report_by": "openai/gpt-oss-120b",
+      "lead_calls": 1,
+      "large_model": "groq:openai/gpt-oss-120b",
+      "large_model_calls": 2,
+      "large_model_tokens": 1516,
       "error": ""
     },
     {
@@ -118,15 +165,21 @@
       ],
       "missing": [],
       "verified": true,
-      "total_tokens": 1425,
+      "total_tokens": 1430,
       "cost_usd": 0.0,
       "unpriced_calls": 2,
-      "latency_s": 2.307,
+      "latency_s": 4.052,
       "model_calls": 2,
       "routes": {
         "direct": 2,
         "specialist": 0
       },
+      "plan_route": "model",
+      "report_by": "openai/gpt-oss-120b",
+      "lead_calls": 1,
+      "large_model": "groq:openai/gpt-oss-120b",
+      "large_model_calls": 2,
+      "large_model_tokens": 1430,
       "error": ""
     },
     {
@@ -140,15 +193,21 @@
       ],
       "missing": [],
       "verified": true,
-      "total_tokens": 1454,
+      "total_tokens": 1625,
       "cost_usd": 0.0,
       "unpriced_calls": 2,
-      "latency_s": 2.154,
+      "latency_s": 2.464,
       "model_calls": 2,
       "routes": {
         "direct": 2,
         "specialist": 0
       },
+      "plan_route": "model",
+      "report_by": "openai/gpt-oss-120b",
+      "lead_calls": 1,
+      "large_model": "groq:openai/gpt-oss-120b",
+      "large_model_calls": 2,
+      "large_model_tokens": 1625,
       "error": ""
     },
     {
@@ -162,15 +221,21 @@
       ],
       "missing": [],
       "verified": true,
-      "total_tokens": 2479,
+      "total_tokens": 2553,
       "cost_usd": 0.0,
       "unpriced_calls": 3,
-      "latency_s": 3.949,
+      "latency_s": 4.59,
       "model_calls": 3,
       "routes": {
         "direct": 2,
         "specialist": 1
       },
+      "plan_route": "model",
+      "report_by": "openai/gpt-oss-120b",
+      "lead_calls": 1,
+      "large_model": "groq:openai/gpt-oss-120b",
+      "large_model_calls": 2,
+      "large_model_tokens": 1871,
       "error": ""
     },
     {
@@ -183,15 +248,21 @@
       ],
       "missing": [],
       "verified": true,
-      "total_tokens": 1414,
+      "total_tokens": 1254,
       "cost_usd": 0.0,
       "unpriced_calls": 2,
-      "latency_s": 6.833,
+      "latency_s": 2.667,
       "model_calls": 2,
       "routes": {
         "direct": 1,
         "specialist": 0
       },
+      "plan_route": "model",
+      "report_by": "openai/gpt-oss-120b",
+      "lead_calls": 1,
+      "large_model": "groq:openai/gpt-oss-120b",
+      "large_model_calls": 2,
+      "large_model_tokens": 1254,
       "error": ""
     },
     {
@@ -204,15 +275,21 @@
       ],
       "missing": [],
       "verified": true,
-      "total_tokens": 1231,
+      "total_tokens": 1193,
       "cost_usd": 0.0,
       "unpriced_calls": 2,
-      "latency_s": 8.355,
+      "latency_s": 2.737,
       "model_calls": 2,
       "routes": {
         "direct": 1,
         "specialist": 0
       },
+      "plan_route": "model",
+      "report_by": "openai/gpt-oss-120b",
+      "lead_calls": 1,
+      "large_model": "groq:openai/gpt-oss-120b",
+      "large_model_calls": 2,
+      "large_model_tokens": 1193,
       "error": ""
     },
     {
@@ -225,15 +302,21 @@
       ],
       "missing": [],
       "verified": true,
-      "total_tokens": 1350,
+      "total_tokens": 1773,
       "cost_usd": 0.0,
-      "unpriced_calls": 2,
-      "latency_s": 10.812,
-      "model_calls": 2,
+      "unpriced_calls": 3,
+      "latency_s": 11.932,
+      "model_calls": 3,
       "routes": {
         "direct": 1,
         "specialist": 0
       },
+      "plan_route": "model",
+      "report_by": "openai/gpt-oss-120b",
+      "lead_calls": 2,
+      "large_model": "groq:openai/gpt-oss-120b",
+      "large_model_calls": 3,
+      "large_model_tokens": 1773,
       "error": ""
     },
     {
@@ -247,16 +330,50 @@
       ],
       "missing": [],
       "verified": true,
-      "total_tokens": 1606,
+      "total_tokens": 1575,
       "cost_usd": 0.0,
       "unpriced_calls": 2,
-      "latency_s": 7.942,
+      "latency_s": 9.885,
       "model_calls": 2,
       "routes": {
         "direct": 2,
         "specialist": 0
       },
+      "plan_route": "model",
+      "report_by": "openai/gpt-oss-120b",
+      "lead_calls": 1,
+      "large_model": "groq:openai/gpt-oss-120b",
+      "large_model_calls": 2,
+      "large_model_tokens": 1575,
+      "error": ""
+    },
+    {
+      "id": "paraphrased_beam",
+      "category": "paraphrase",
+      "passed": true,
+      "status": "DONE",
+      "found": [
+        177.77778
+      ],
+      "missing": [],
+      "verified": true,
+      "total_tokens": 3196,
+      "cost_usd": 0.0,
+      "unpriced_calls": 3,
+      "latency_s": 15.592,
+      "model_calls": 3,
+      "routes": {
+        "direct": 3,
+        "specialist": 1
+      },
+      "plan_route": "model",
+      "report_by": "openai/gpt-oss-120b",
+      "lead_calls": 1,
+      "large_model": "groq:openai/gpt-oss-120b",
+      "large_model_calls": 2,
+      "large_model_tokens": 2358,
       "error": ""
     }
-  ]
+  ],
+  "rescored": true
 }

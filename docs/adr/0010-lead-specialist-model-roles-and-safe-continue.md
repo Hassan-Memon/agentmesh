@@ -92,11 +92,14 @@ MODEL_SPECIALIST=anthropic:claude-haiku-5-5
 - `DEMO_MODE` forces the stub for every role: no outbound call is possible in demo mode.
 
 **Cost budget.** `max_cost_usd` on StartRun (and `RUN_MAX_COST_USD`) next to
-`max_total_tokens`. The engine sums cost from each TOKEN_USAGE event. A run that passes either
-cap stops with BUDGET_EXCEEDED when its *next* step starts; streaming with
-`durability="sync"` guarantees the step that crossed the cap is checkpointed first, so a
-continue does not pay for it again. If the last step crosses the cap, the run completes and
-DONE carries `budget_exceeded`.
+`max_total_tokens`. A gate inside the graph runs before every node (`agents/tracing.py`): it
+compares the checkpointed token and cost totals with the caps, and over a cap the node does
+not start; the run ends with BUDGET_EXCEEDED. Because the gate is inside the graph, no model
+call or tool of the next step can begin; because it is at a step boundary and streams use
+`durability="sync"`, the step that crossed the cap is already checkpointed, so a continue
+does not pay for it again. If the last step crosses the cap, the run completes and DONE
+carries `budget_exceeded`. (The first version enforced this from the engine when the next
+node's start event arrived; by then the node was already running. Found on review.)
 
 **Continue.** `ResumeRun` with `{"mode": "continue"}` (gateway: `POST /runs/:id/continue`,
 optionally with new caps) runs a stopped run on from its last checkpoint: after a budget stop,
@@ -104,22 +107,20 @@ a cancel, a provider error or a runtime restart. Finished steps are not run agai
 step that was in flight is. Continue is refused for completed runs and for runs waiting for
 approval (those take a decision, not a continue).
 
-**Evaluation** (`evals/engineering_tasks.json`, `scripts/eval_tasks.py`). Ten engineering
-tasks in three categories: formulas given, formulas the lead must derive, and a goal carrying
-an injected instruction. The grader reads numbers from the board, not the prose. The report
-compares configurations on success, tokens, cost, latency and how much work bypassed the model.
-CI gates on the offline stub baseline (formula 7/7, injection 1/1, derive 0/2: the stub cannot
-reason, which shows the suite tells the difference).
+**Evaluation** (`evals/engineering_tasks.json`, `scripts/eval_tasks.py`). Engineering tasks in
+categories: formulas given, formulas the planner must derive, a goal carrying an injected
+instruction, and (ADR-0011) a reworded known operation. The grader reads numbers from the
+board, not the prose. The report compares configurations on success, tokens, cost, latency and
+how much work bypassed the model. CI gates on the offline stub baseline: the stub cannot
+reason, so it fails the tasks that need a planner, which shows the suite tells the difference.
 
 ## Results (2026-11-30, [report](../evals/tasks-report.md))
 
-| Configuration | Passed | Model calls | Notes |
-| --- | --- | --- | --- |
-| Offline stub | 8/10 | 38 | Fails both `derive` tasks by design: it cannot reason |
-| Groq `gpt-oss-120b` lead, `gpt-oss-20b` specialist | 10/10 | 22 | 90% of delegated tasks answered by the calculator |
-| Gemini `3.5-flash-lite` lead, Groq `gpt-oss-20b` specialist | 4/5 (subset) | 11 | Free tier is 20 requests a day, so 5 tasks |
-
-Switching between the last two rows is two environment variables; no code changed.
+The suite, the configurations and the numbers are in the report and in
+[ADR-0011](0011-decision-routing-prepared-workflows-and-small-model-roles.md), which changed
+who plans and who reports. In short: both Groq configurations pass 11/11; a Gemini
+`3.5-flash-lite` lead with a Groq specialist passed 4/5 on a five-task subset (its free tier
+is 20 requests a day). Switching between them is environment variables; no code changed.
 
 What the second provider found, as with ADR-0008: Gemini wrote `pcr_n / 1000` where the plan
 contract asks for `{pcr_n} / 1000`. The system failed safely: the calculator refused the
@@ -154,4 +155,6 @@ grading claims in the prose against the board is the next improvement to the sui
   reported as unpriced until one is configured.
 - The board lives in one run. Memory across runs ("Vector Brain") is not part of this change.
 - The dashboard has no Continue button yet; continue is an API call.
+- A raised cap given with continue lives in that process; after another restart, pass it
+  again (the checkpoint keeps the cap the run started with).
 - Cancel still only reaches a run on the replica that holds it (roadmap item 3).

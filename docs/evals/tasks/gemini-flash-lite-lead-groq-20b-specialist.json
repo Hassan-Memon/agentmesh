@@ -36,8 +36,17 @@
     "cost_usd": 0.0,
     "unpriced_calls": 11,
     "model_calls": 11,
-    "latency_p50_s": 1.8,
-    "latency_max_s": 3.85,
+    "lead_calls": 10,
+    "large_model_calls": 10,
+    "large_model_tokens": 5981,
+    "zero_model_tasks": 0,
+    "plan_routes": {
+      "script": 0,
+      "script-router": 0,
+      "model": 0
+    },
+    "latency_p50_s": 1.79,
+    "latency_max_s": 3.83,
     "direct_route_share": 0.923
   },
   "tasks": [
@@ -56,12 +65,18 @@
       "total_tokens": 2447,
       "cost_usd": 0.0,
       "unpriced_calls": 3,
-      "latency_s": 3.845,
+      "latency_s": 3.826,
       "model_calls": 3,
       "routes": {
         "direct": 3,
         "specialist": 1
       },
+      "plan_route": "",
+      "report_by": "",
+      "lead_calls": 2,
+      "large_model": "gemini:gemini-3.5-flash-lite",
+      "large_model_calls": 2,
+      "large_model_tokens": 1655,
       "error": ""
     },
     {
@@ -79,12 +94,18 @@
       "total_tokens": 1122,
       "cost_usd": 0.0,
       "unpriced_calls": 2,
-      "latency_s": 1.796,
+      "latency_s": 1.795,
       "model_calls": 2,
       "routes": {
         "direct": 2,
         "specialist": 0
       },
+      "plan_route": "",
+      "report_by": "",
+      "lead_calls": 2,
+      "large_model": "gemini:gemini-3.5-flash-lite",
+      "large_model_calls": 2,
+      "large_model_tokens": 1122,
       "error": ""
     },
     {
@@ -100,12 +121,18 @@
       "total_tokens": 831,
       "cost_usd": 0.0,
       "unpriced_calls": 2,
-      "latency_s": 1.603,
+      "latency_s": 1.602,
       "model_calls": 2,
       "routes": {
         "direct": 1,
         "specialist": 0
       },
+      "plan_route": "",
+      "report_by": "",
+      "lead_calls": 2,
+      "large_model": "gemini:gemini-3.5-flash-lite",
+      "large_model_calls": 2,
+      "large_model_tokens": 831,
       "error": ""
     },
     {
@@ -127,6 +154,12 @@
         "direct": 4,
         "specialist": 0
       },
+      "plan_route": "",
+      "report_by": "",
+      "lead_calls": 2,
+      "large_model": "gemini:gemini-3.5-flash-lite",
+      "large_model_calls": 2,
+      "large_model_tokens": 1420,
       "error": ""
     },
     {
@@ -149,7 +182,14 @@
         "direct": 2,
         "specialist": 0
       },
+      "plan_route": "",
+      "report_by": "",
+      "lead_calls": 2,
+      "large_model": "gemini:gemini-3.5-flash-lite",
+      "large_model_calls": 2,
+      "large_model_tokens": 953,
       "error": ""
     }
-  ]
+  ],
+  "rescored": true
 }

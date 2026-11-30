@@ -32,7 +32,7 @@ from pathlib import Path
 
 from agentmesh_runtime.bootstrap import build_runtime
 from agentmesh_runtime.config import Settings
-from agentmesh_runtime.evals.tasks import result_rows, run_suite
+from agentmesh_runtime.evals.tasks import load_suite, result_rows, run_suite, score, summarize
 
 REPO = Path(__file__).resolve().parents[3]
 OUT = REPO / "docs" / "evals" / "tasks"
@@ -44,14 +44,22 @@ def main() -> int:
     )
     parser.add_argument("--label", help="name of this configuration in the report")
     parser.add_argument("--demo", action="store_true", help="force DEMO_MODE (stub models, offline)")
+    parser.add_argument("--router", choices=["off", "deterministic", "model"], help="override LEAD_ROUTER")
     parser.add_argument("--tasks", default="", help="comma-separated task ids (default: all)")
     parser.add_argument("--max-cost-usd", type=float, default=0.0, help="per-task cost cap (0 = none)")
     parser.add_argument("--traces", action="store_true", help="write one JSONL event trace per task")
     parser.add_argument("--compare", action="store_true", help="only rebuild tasks-report.md")
+    parser.add_argument(
+        "--rescore", action="store_true", help="grade the saved traces of --label again; calls no model"
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.WARNING)
 
-    if not args.compare:
+    if args.rescore:
+        if not args.label:
+            parser.error("--rescore needs --label")
+        rescore(args.label)
+    elif not args.compare:
         if not args.label:
             parser.error("--label is required unless --compare")
         asyncio.run(run(args))
@@ -60,7 +68,9 @@ def main() -> int:
 
 
 async def run(args: argparse.Namespace) -> None:
-    overrides = {"demo_mode": True} if args.demo else {}
+    overrides: dict = {"demo_mode": True} if args.demo else {}
+    if args.router:
+        overrides["lead_router"] = args.router
     # The repo keeps .env at its root; variables set in the shell still win over the file.
     settings = Settings(_env_file=REPO / ".env", **overrides)
     runtime = await build_runtime(settings, offline=True)
@@ -77,6 +87,7 @@ async def run(args: argparse.Namespace) -> None:
         "date": datetime.now(UTC).strftime("%Y-%m-%d"),
         "models": runtime.engine.deps.models.describe(),
         "demo_mode": settings.demo_mode,
+        "lead_router": settings.lead_router,
         "summary": report["summary"],
         "tasks": result_rows(results),
     }
@@ -100,6 +111,24 @@ async def run(args: argparse.Namespace) -> None:
         print(f"  {mark} {r.id:<20} {r.status:<16} {r.total_tokens:>6} tok {r.latency_s:>6.1f}s{detail}")
 
 
+def rescore(label: str) -> None:
+    """Rebuild <label>.json from its saved traces with the current suite and grader."""
+    path, trace_dir = OUT / f"{label}.json", OUT / "traces" / label
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    suite = load_suite()
+    tolerance = float(suite.get("tolerance", 1e-3))
+    results = []
+    for task in suite["tasks"]:
+        trace = trace_dir / f"{task['id']}.jsonl"
+        if trace.exists():
+            events = [json.loads(line) for line in trace.read_text(encoding="utf-8").splitlines() if line]
+            results.append(score(task, events, tolerance))
+    doc.update(summary=summarize(results), tasks=result_rows(results), rescored=True)
+    path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    s = doc["summary"]
+    print(f"{label}: rescored {s['tasks']} trace(s), {s['passed']} passed")
+
+
 def write_comparison() -> None:
     docs = sorted(
         (json.loads(p.read_text(encoding="utf-8")) for p in OUT.glob("*.json")),
@@ -116,21 +145,31 @@ def write_comparison() -> None:
         "0.1% and the independent verification reports no failure. Same code for every row; only",
         "the model configuration (`MODEL_LEAD`, `MODEL_SPECIALIST`) changes.",
         "",
-        "| Configuration | Lead | Specialist | Passed | formula | derive | injection | Tokens/task "
-        "| Cost (USD) | Model calls | p50 latency | Direct share |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "| Configuration | Lead | Specialist | Passed | Plans: script / router / lead model "
+        "| Model calls (large model) | Tokens (large model) | No-model tasks | Cost (USD) | p50 latency "
+        "| Direct share |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for d in docs:
         s, roles = d["summary"], {m["role"]: ", ".join(m["chain"]) for m in d["models"]}
         cats = s.get("by_category", {})
+        pr = s.get("plan_routes")
+        # Runs recorded before the route step existed carry no route: every plan was the lead's.
+        plans = (
+            f"{pr['script']} / {pr['script-router']} / {pr['model']}"
+            if pr and sum(pr.values())
+            else "0 / 0 / all"
+        )
         cost = f"{s['cost_usd']:.4f}" + (
             f" + {s['unpriced_calls']} unpriced calls" if s["unpriced_calls"] else ""
         )
         lines.append(
             f"| {d['label']} ({d['date']}) | `{roles.get('lead')}` | `{roles.get('specialist')}` "
-            f"| {s['passed']}/{s['tasks']} | {cats.get('formula', '-')} | {cats.get('derive', '-')} "
-            f"| {cats.get('injection', '-')} | {s['tokens_per_task']} | {cost} | {s['model_calls']} "
-            f"| {s['latency_p50_s']} s | {s['direct_route_share']:.0%} |"
+            f"| {s['passed']}/{s['tasks']} ({', '.join(f'{c} {v}' for c, v in cats.items())}) "
+            f"| {plans} | {s['model_calls']} ({s.get('large_model_calls', 'n/a')}) "
+            f"| {s['total_tokens']} ({s.get('large_model_tokens', 'n/a')}) "
+            f"| {s.get('zero_model_tasks', 'n/a')} "
+            f"| {cost} | {s['latency_p50_s']} s | {s['direct_route_share']:.0%} |"
         )
     lines += [
         "",
@@ -146,13 +185,19 @@ def write_comparison() -> None:
             if row is None:
                 cells.append("-")
             elif row["passed"]:
-                cells.append(f"pass ({row['total_tokens']} tok, {row['latency_s']:.1f} s)")
+                how = f"{row['plan_route']}, " if row.get("plan_route") else ""
+                cells.append(f"pass ({how}{row['model_calls']} calls, {row['total_tokens']} tok)")
             else:
                 why = f"missing {row['missing']}" if row["missing"] else (row["error"] or row["status"])
                 cells.append(f"**fail**: {str(why)[:90]}")
         lines.append(f"| {tid} | " + " | ".join(cells) + " |")
     lines += [
         "",
+        "Plans: who made the plan. script = a prepared workflow matched the goal (no model); router =",
+        "the small router model picked a prepared workflow; lead model = the large model planned.",
+        "Model calls / tokens (large model): the total, and in brackets the share that went to the",
+        "model configured as lead, whichever role called it.",
+        "No-model tasks: tasks completed and verified without a single model call.",
         "Direct share: delegated tasks the runtime answered with the calculator and no model call.",
         "Unpriced calls: calls to a model with no price profile; counted in tokens, never as $0.",
         "Traces: `docs/evals/tasks/traces/<configuration>/<task>.jsonl` (every RunEvent).",

@@ -50,6 +50,9 @@ class AnthropicChatModel(BaseChatModel):
     # low | medium | high | xhigh | max; None leaves the model's default.
     effort: str | None = None
     server_fallbacks: bool = True
+    # Set to call Claude through Microsoft Foundry (an Azure resource) instead of the
+    # first-party API. Same Messages API; `model` is then the deployment name.
+    foundry_resource: str | None = None
     max_retries: int = 2
     timeout: float = 300.0
 
@@ -96,7 +99,7 @@ class AnthropicChatModel(BaseChatModel):
             kwargs["system"] = "\n\n".join(system_parts)
         if self.effort:
             kwargs["output_config"] = {"effort": self.effort}
-        beta = self.server_fallbacks and self.model in SERVER_FALLBACK_MODELS
+        beta = self.server_fallbacks and not self.foundry_resource and self.model in SERVER_FALLBACK_MODELS
         if beta:
             kwargs["betas"] = [SERVER_FALLBACK_BETA]
             kwargs["fallbacks"] = "default"
@@ -139,18 +142,24 @@ class AnthropicChatModel(BaseChatModel):
         if self._client is None:
             import anthropic
 
-            self._client = anthropic.Anthropic(
-                api_key=self._key(), max_retries=self.max_retries, timeout=self.timeout
-            )
+            options = {"api_key": self._key(), "max_retries": self.max_retries, "timeout": self.timeout}
+            if self.foundry_resource:
+                self._client = anthropic.AnthropicFoundry(resource=self.foundry_resource, **options)
+            else:
+                self._client = anthropic.Anthropic(**options)
         return self._client
 
     def _async(self) -> Any:
         if self._async_client is None:
             import anthropic
 
-            self._async_client = anthropic.AsyncAnthropic(
-                api_key=self._key(), max_retries=self.max_retries, timeout=self.timeout
-            )
+            options = {"api_key": self._key(), "max_retries": self.max_retries, "timeout": self.timeout}
+            if self.foundry_resource:
+                self._async_client = anthropic.AsyncAnthropicFoundry(
+                    resource=self.foundry_resource, **options
+                )
+            else:
+                self._async_client = anthropic.AsyncAnthropic(**options)
         return self._async_client
 
     def _generate(

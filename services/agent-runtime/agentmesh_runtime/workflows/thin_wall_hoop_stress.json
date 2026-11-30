@@ -1,0 +1,50 @@
+{
+  "name": "thin_wall_hoop_stress",
+  "version": 1,
+  "description": "Hoop stress in a thin-walled cylindrical pressure vessel, p D / (2 t).",
+  "match": [
+    "thin.?walled",
+    "hoop"
+  ],
+  "parameters": [
+    {
+      "name": "pressure_mpa",
+      "description": "internal pressure",
+      "unit": "MPa",
+      "patterns": [
+        "NUM\\s*MPa"
+      ]
+    },
+    {
+      "name": "diameter_mm",
+      "description": "vessel diameter",
+      "unit": "mm",
+      "patterns": [
+        "NUM\\s*mm\\s+(?:internal |inner )?diameter",
+        "diameter(?: of| is|:| =)?\\s*NUM\\s*mm"
+      ]
+    },
+    {
+      "name": "wall_mm",
+      "description": "wall thickness",
+      "unit": "mm",
+      "patterns": [
+        "NUM\\s*mm\\s+wall",
+        "wall(?: thickness)?(?: of| is|:| =)?\\s*NUM\\s*mm"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t1",
+      "kind": "calc",
+      "instruction": "hoop stress p D / (2 t) for $pressure_mpa MPa, D = $diameter_mm mm, t = $wall_mm mm",
+      "expression": "$pressure_mpa * $diameter_mm / (2 * $wall_mm)",
+      "unit": "MPa",
+      "output_key": "hoop_stress_mpa"
+    }
+  ],
+  "report": [
+    "Hoop stress (p D / 2 t): {hoop_stress_mpa}."
+  ]
+}

@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+from ..budget import breach
+
 STATUS_QUEUED = "QUEUED"
 STATUS_RUNNING = "RUNNING"
 STATUS_WAITING_APPROVAL = "WAITING_APPROVAL"
@@ -76,11 +78,7 @@ class RunRecord:
 
     def budget_breach(self) -> str:
         """Which cap was passed, as a message; empty when none was."""
-        if self.max_total_tokens > 0 and self.usage["total_tokens"] > self.max_total_tokens:
-            return f"token budget exceeded: {self.usage['total_tokens']} > {self.max_total_tokens}"
-        if self.max_cost_usd > 0 and self.cost_usd > self.max_cost_usd:
-            return f"cost budget exceeded: ${self.cost_usd:.6f} > ${self.max_cost_usd:.6f}"
-        return ""
+        return breach(self.usage["total_tokens"], self.max_total_tokens, self.cost_usd, self.max_cost_usd)
 
     @property
     def is_terminal(self) -> bool:

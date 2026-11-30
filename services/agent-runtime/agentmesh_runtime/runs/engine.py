@@ -11,9 +11,10 @@ Three guarantees live here and nowhere else (see docs/adr/0006-cancel-budget-rec
   working across restarts as long as the checkpointer is Postgres.
 * Cancellation. `cancel_run()` flags the record and cancels the asyncio task driving the
   graph. The stream ends with a CANCELLED event; the checkpoint is left for inspection.
-* Budget. Every TOKEN_USAGE report is summed, in tokens and in USD; passing `max_total_tokens`
-  or `max_cost_usd` raises inside the stream, the graph is closed (no further node runs) and a
-  BUDGET_EXCEEDED event ends the run.
+* Budget. Usage is summed in tokens and in USD. Before every node, a gate inside the graph
+  (agents/tracing.py) compares the checkpointed totals with `max_total_tokens` and
+  `max_cost_usd`; over a cap, the node does not start and a BUDGET_EXCEEDED event ends the
+  run. The stop is at a step boundary, so every finished step is in the checkpoint.
 * Continue. A run that stopped mid-flight (budget, cancel, a crash, a provider outage) keeps
   its last checkpoint. `resume_run(..., resume_payload={"mode": "continue"})` runs the graph on
   from that checkpoint: finished steps are not run again, so their model calls are not paid
@@ -38,6 +39,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 
 from ..agents.registry import AgentDeps, AgentSpec, get_agent, list_agents
+from ..budget import BudgetExceeded
 from .store import (
     STATUS_CANCELLED,
     STATUS_COMPLETED,
@@ -65,10 +67,6 @@ CUSTOM_TYPE_MAP = {
 # new events never collide with ones the gateway already stored. One graph step emits at
 # most four events (start, finish, usage, plus a run-level one), so this is generous.
 _RECOVERY_SEQ_GAP_PER_STEP = 16
-
-
-class BudgetExceeded(Exception):
-    """Raised inside the stream when cumulative usage passes the run's cap."""
 
 
 def _now() -> str:
@@ -282,7 +280,15 @@ class RunEngine:
     ) -> AsyncIterator[dict[str, Any]]:
         graph = self.graph_for(spec)
         # thread_id == run_id: the checkpointer keys state by thread, so a run can be resumed later.
-        config = {"configurable": {"thread_id": record.run_id}}
+        # The caps travel in the config so the in-graph budget gate (agents/tracing.py) sees
+        # the current ones, including caps raised by a continue.
+        config = {
+            "configurable": {
+                "thread_id": record.run_id,
+                "max_total_tokens": record.max_total_tokens,
+                "max_cost_usd": record.max_cost_usd,
+            }
+        }
 
         record.status = STATUS_RUNNING
         record.interrupt = None
@@ -303,11 +309,6 @@ class RunEngine:
             ) as stream:
                 async for mode, chunk in stream:
                     if mode == "custom":
-                        # The budget stops the run when the *next* node starts, not when the
-                        # usage arrives: by then the step that crossed the cap is checkpointed,
-                        # so a continue does not run (and pay for) it again.
-                        if _is_node_start(chunk) and record.over_budget():
-                            raise BudgetExceeded(record.budget_breach())
                         event = await self._from_custom(record, chunk)
                         if event:
                             yield event
@@ -416,10 +417,6 @@ class RunEngine:
         except Exception:  # noqa: BLE001 - the bus is observability, never the critical path
             log.warning("bus publish failed for run %s (%s)", record.run_id, kind, exc_info=True)
         return event
-
-
-def _is_node_start(chunk: Any) -> bool:
-    return isinstance(chunk, dict) and chunk.get("type") == "node_started"
 
 
 def _preview(graph_input: Any) -> str:
