@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 
     from ..memory.knowledge import KnowledgeService
     from ..memory.store import SemanticMemory
+    from ..models.gateway import ModelGateway
     from ..tools.base import ToolExecutor, ToolRegistry
     from ..tools.notes import NotesStore
 
@@ -37,9 +38,15 @@ class AgentDeps:
     notes: NotesStore = None  # type: ignore[assignment]
     tools: ToolRegistry = None  # type: ignore[assignment]
     executor: ToolExecutor = None  # type: ignore[assignment]
+    # Logical model roles for multi-agent graphs (lead, specialist). `provider` is the provider
+    # of `model`, so a role with no configuration of its own can fall back to it.
+    models: ModelGateway = None  # type: ignore[assignment]
+    provider: str = ""
 
     def __post_init__(self) -> None:
+        from ..llm import StubChatModel
         from ..memory.knowledge import KnowledgeService
+        from ..models.gateway import ModelGateway
         from ..tools import InMemoryNotesStore, ToolExecutor, default_registry
 
         if self.knowledge is None:
@@ -50,6 +57,9 @@ class AgentDeps:
             self.tools = default_registry()
         if self.executor is None:
             self.executor = ToolExecutor(self.tools, timeout_seconds=self.settings.tool_timeout_seconds)
+        if self.models is None:
+            provider = "stub" if isinstance(self.model, StubChatModel) else self.provider
+            self.models = ModelGateway(self.settings, self.model, provider or self.settings.llm_provider)
 
 
 @dataclass(slots=True)
@@ -73,7 +83,7 @@ class AgentSpec:
 
 def _build_registry() -> dict[str, AgentSpec]:
     # Imported lazily to avoid an import cycle (agents import AgentDeps from here).
-    from . import engineer, researcher, reviewer, writer
+    from . import engineer, lead, researcher, reviewer, writer
 
     specs = [
         AgentSpec(
@@ -111,6 +121,17 @@ def _build_registry() -> dict[str, AgentSpec]:
             version="0.1.0",
             build_graph=engineer.build_graph,
             capabilities=["tools", "rag", "calculator", "hitl", "idempotent-effects"],
+        ),
+        AgentSpec(
+            name="lead",
+            description=(
+                "Lead agent: plans an engineering task, delegates each step to a specialist with a "
+                "private context (formulas go straight to the calculator), shares results on a "
+                "revisioned board, verifies them independently and writes the report."
+            ),
+            version="0.1.0",
+            build_graph=lead.build_graph,
+            capabilities=["multi-agent", "delegation", "shared-state", "model-roles", "verification"],
         ),
     ]
     return {s.name: s for s in specs}

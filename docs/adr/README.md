@@ -14,6 +14,7 @@ never edited after acceptance (supersede with a new ADR instead).
 | [0007](0007-live-updates-independent-of-timing.md) | Live updates must not depend on startup order or join timing |
 | [0008](0008-typed-tools-approval-and-exactly-once-effects.md) | Typed tools, approval before writes, and exactly-once effects |
 | [0009](0009-knowledge-ingestion-and-measured-relevance.md) | Real embeddings, idempotent ingestion, and relevance that is measured |
+| [0010](0010-lead-specialist-model-roles-and-safe-continue.md) | Lead and specialist agents, model roles, cost budgets and safe continue |
 
 Template for new records:
 

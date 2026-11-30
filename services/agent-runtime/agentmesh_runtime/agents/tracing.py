@@ -47,8 +47,16 @@ def traced(node_name: str) -> Callable[[NodeFn], NodeFn]:
                 }
             )
             usage = result.get("usage") if isinstance(result, dict) else None
-            if usage:
-                writer({"type": "token_usage", "node": node_name, "usage": usage})
+            spend = result.get("spend") if isinstance(result, dict) else None
+            if usage or spend:
+                chunk: dict[str, Any] = {"type": "token_usage", "node": node_name, "usage": usage or {}}
+                if spend:
+                    # Cost of this node's model calls; the engine sums it against max_cost_usd.
+                    chunk["cost_usd"] = round(sum(s.get("cost_usd") or 0.0 for s in spend), 8)
+                    chunk["unpriced_calls"] = sum(1 for s in spend if not s.get("priced"))
+                    chunk["models"] = sorted({str(s.get("served_by")) for s in spend if s.get("ok")})
+                    chunk["failed_attempts"] = sum(1 for s in spend if not s.get("ok"))
+                writer(chunk)
             return result
 
         return wrapper
@@ -70,7 +78,7 @@ def summarize_update(update: Any, limit: int = 240) -> dict[str, Any]:
         return {"value": _short(str(update), limit)}
     out: dict[str, Any] = {}
     for key, value in update.items():
-        if key in {"messages", "usage"}:
+        if key in {"messages", "usage", "spend"}:
             continue
         if isinstance(value, str):
             out[key] = _short(value, limit)

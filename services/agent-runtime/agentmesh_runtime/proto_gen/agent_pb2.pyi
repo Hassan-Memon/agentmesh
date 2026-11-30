@@ -206,7 +206,7 @@ class GetKnowledgeStatsResponse(_message.Message):
     def __init__(self, namespace: _Optional[str] = ..., documents: _Optional[int] = ..., chunks: _Optional[int] = ..., embedding_model: _Optional[str] = ..., embedding_dim: _Optional[int] = ..., min_score: _Optional[float] = ..., store: _Optional[str] = ..., limits_json: _Optional[str] = ...) -> None: ...
 
 class StartRunRequest(_message.Message):
-    __slots__ = ("run_id", "agent", "input", "metadata", "max_total_tokens")
+    __slots__ = ("run_id", "agent", "input", "metadata", "max_total_tokens", "max_cost_usd")
     class MetadataEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -219,12 +219,14 @@ class StartRunRequest(_message.Message):
     INPUT_FIELD_NUMBER: _ClassVar[int]
     METADATA_FIELD_NUMBER: _ClassVar[int]
     MAX_TOTAL_TOKENS_FIELD_NUMBER: _ClassVar[int]
+    MAX_COST_USD_FIELD_NUMBER: _ClassVar[int]
     run_id: str
     agent: str
     input: str
     metadata: _containers.ScalarMap[str, str]
     max_total_tokens: int
-    def __init__(self, run_id: _Optional[str] = ..., agent: _Optional[str] = ..., input: _Optional[str] = ..., metadata: _Optional[_Mapping[str, str]] = ..., max_total_tokens: _Optional[int] = ...) -> None: ...
+    max_cost_usd: float
+    def __init__(self, run_id: _Optional[str] = ..., agent: _Optional[str] = ..., input: _Optional[str] = ..., metadata: _Optional[_Mapping[str, str]] = ..., max_total_tokens: _Optional[int] = ..., max_cost_usd: _Optional[float] = ...) -> None: ...
 
 class ResumeRunRequest(_message.Message):
     __slots__ = ("run_id", "approved", "feedback", "resume_payload_json", "last_seq")

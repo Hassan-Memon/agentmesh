@@ -16,6 +16,8 @@ from typing import Annotated, Any, TypedDict
 from langchain_core.messages import BaseMessage
 from langgraph.graph.message import add_messages
 
+from .shared_state import apply_writes
+
 
 def merge_usage(left: dict[str, int] | None, right: dict[str, int] | None) -> dict[str, int]:
     """Reducer: add token counts from each node into a running total."""
@@ -50,6 +52,19 @@ class AgentState(TypedDict, total=False):
     # engineer: model/tool round trips used so far, and a record of every tool call
     tool_steps: int
     tool_log: Annotated[list[dict[str, Any]], operator.add]
+
+    # Spend cap in USD for the run (0 = none); persisted like max_total_tokens.
+    max_cost_usd: float
+    # One record per model call (role, model actually served, tokens, cost, latency).
+    spend: Annotated[list[dict[str, Any]], operator.add]
+
+    # lead: the validated plan, the next task to run, one record per finished delegation,
+    # the shared revisioned board (agents/shared_state.py) and the independent check.
+    plan: dict[str, Any]
+    task_cursor: int
+    delegations: Annotated[list[dict[str, Any]], operator.add]
+    shared: Annotated[dict[str, Any], apply_writes]
+    verification: dict[str, Any]
 
     # every agent ends by setting this
     output: dict[str, Any]

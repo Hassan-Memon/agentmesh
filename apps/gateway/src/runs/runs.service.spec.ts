@@ -183,6 +183,28 @@ describe('RunsService', () => {
     expect(grpc.startRun).toHaveBeenCalledWith(expect.objectContaining({ max_total_tokens: 500 }));
   });
 
+  it('start passes maxCostUsd through to the runtime', async () => {
+    grpc.startRun.mockReturnValue(stream([]));
+    await service.start({ agent: 'lead', input: 'x', maxCostUsd: 0.25 });
+    expect(grpc.startRun).toHaveBeenCalledWith(expect.objectContaining({ max_cost_usd: 0.25 }));
+  });
+
+  it('continue resumes a stopped run from its checkpoint with new caps', async () => {
+    prisma.run.findUnique.mockResolvedValue({ id: 'r1', status: RunStatus.FAILED });
+    events.lastSeq.mockResolvedValue(9);
+    grpc.resumeRun.mockReturnValue(stream([ev({ type: 'RESUMED', seq: 10 })]));
+    const run = await service.continue('r1', { maxCostUsd: 2 });
+    expect(run.status).toBe(RunStatus.RUNNING);
+    const request = grpc.resumeRun.mock.calls[0][0];
+    expect(request.last_seq).toBe(9);
+    expect(JSON.parse(request.resume_payload_json)).toEqual({ mode: 'continue', max_cost_usd: 2 });
+  });
+
+  it('continue refuses runs that are not FAILED or CANCELLED', async () => {
+    prisma.run.findUnique.mockResolvedValue({ id: 'r1', status: RunStatus.COMPLETED });
+    await expect(service.continue('r1')).rejects.toBeInstanceOf(ConflictException);
+  });
+
   it('BUDGET_EXCEEDED marks the run FAILED with the error and usage', async () => {
     grpc.startRun.mockReturnValue(
       stream([

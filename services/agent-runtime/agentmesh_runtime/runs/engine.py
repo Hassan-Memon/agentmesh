@@ -11,8 +11,13 @@ Three guarantees live here and nowhere else (see docs/adr/0006-cancel-budget-rec
   working across restarts as long as the checkpointer is Postgres.
 * Cancellation. `cancel_run()` flags the record and cancels the asyncio task driving the
   graph. The stream ends with a CANCELLED event; the checkpoint is left for inspection.
-* Budget. Every TOKEN_USAGE report is summed; passing `max_total_tokens` raises inside the
-  stream, the graph is closed (no further node runs) and a BUDGET_EXCEEDED event ends the run.
+* Budget. Every TOKEN_USAGE report is summed, in tokens and in USD; passing `max_total_tokens`
+  or `max_cost_usd` raises inside the stream, the graph is closed (no further node runs) and a
+  BUDGET_EXCEEDED event ends the run.
+* Continue. A run that stopped mid-flight (budget, cancel, a crash, a provider outage) keeps
+  its last checkpoint. `resume_run(..., resume_payload={"mode": "continue"})` runs the graph on
+  from that checkpoint: finished steps are not run again, so their model calls are not paid
+  for again and their effects are not repeated. A new budget can be given with it.
 
 Event dicts produced here have the same field names as the proto RunEvent (snake_case) so
 the gRPC server can map them 1:1 and the bus consumer in the gateway can read them as JSON.
@@ -93,6 +98,7 @@ class RunEngine:
         input_text: str,
         metadata: dict[str, str] | None = None,
         max_total_tokens: int = 0,
+        max_cost_usd: float = 0.0,
     ) -> AsyncIterator[dict[str, Any]]:
         spec = get_agent(agent)  # raises KeyError for unknown agents
         limit = self.deps.settings.run_max_input_chars
@@ -100,12 +106,16 @@ class RunEngine:
             raise ValueError(f"input is {len(input_text)} characters; the limit is {limit}")
         record = self.store.create(run_id, agent, metadata)
         record.max_total_tokens = int(max_total_tokens or self.deps.settings.run_max_total_tokens or 0)
+        record.max_cost_usd = float(max_cost_usd or self.deps.settings.run_max_cost_usd or 0.0)
+        if record.max_cost_usd < 0:
+            raise ValueError("max_cost_usd must not be negative")
         initial_state = {
             "run_id": run_id,
             "agent": agent,
             "input": input_text,
             "metadata": dict(metadata or {}),
             "max_total_tokens": record.max_total_tokens,
+            "max_cost_usd": record.max_cost_usd,
         }
         async for event in self._stream(spec, record, initial_state, started_type="RUN_STARTED"):
             yield event
@@ -121,6 +131,10 @@ class RunEngine:
         record = await self.lookup(run_id, last_seq=last_seq)
         if record is None:
             raise KeyError(f"unknown run {run_id!r}")
+        if (resume_payload or {}).get("mode") == "continue":
+            async for event in self._continue(record, resume_payload or {}):
+                yield event
+            return
         if record.status != STATUS_WAITING_APPROVAL:
             raise ValueError(f"run {run_id} is {record.status}, not waiting for approval")
         spec = get_agent(record.agent)
@@ -128,6 +142,35 @@ class RunEngine:
         async for event in self._stream(
             spec, record, Command(resume=decision), started_type="RESUMED", started_payload=decision
         ):
+            yield event
+
+    async def _continue(self, record: RunRecord, payload: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
+        """Run the graph on from its last checkpoint. See the module docstring."""
+        if record.status in (STATUS_RUNNING, STATUS_COMPLETED, STATUS_REJECTED):
+            raise ValueError(f"run {record.run_id} is {record.status}; only a stopped run can be continued")
+        if record.status == STATUS_WAITING_APPROVAL:
+            raise ValueError(f"run {record.run_id} is waiting for approval; approve or reject it instead")
+        spec = get_agent(record.agent)
+        config = {"configurable": {"thread_id": record.run_id}}
+        snapshot = await self.graph_for(spec).aget_state(config)
+        if not snapshot.next:
+            raise ValueError(f"run {record.run_id} has no unfinished step in its checkpoint")
+        # A caller may raise (or set) the caps; otherwise the run keeps the ones it had.
+        if "max_total_tokens" in payload:
+            record.max_total_tokens = max(0, int(payload["max_total_tokens"] or 0))
+        if "max_cost_usd" in payload:
+            record.max_cost_usd = max(0.0, float(payload["max_cost_usd"] or 0.0))
+        record.cancel_requested = False
+        record.cancel_reason = ""
+        record.error = ""
+        started = {
+            "mode": "continue",
+            "from": list(snapshot.next),
+            "previous_status": record.status,
+            "max_total_tokens": record.max_total_tokens,
+            "max_cost_usd": record.max_cost_usd,
+        }
+        async for event in self._stream(spec, record, None, started_type="RESUMED", started_payload=started):
             yield event
 
     async def cancel_run(self, run_id: str, reason: str = "") -> RunRecord:
@@ -190,7 +233,12 @@ class RunEngine:
         record = self.store.create(run_id, agent, values.get("metadata") or {})
         record.recovered = True
         record.max_total_tokens = int(values.get("max_total_tokens") or 0)
+        record.max_cost_usd = float(values.get("max_cost_usd") or 0.0)
         record.add_usage(values.get("usage") or {})
+        spend = values.get("spend") or []
+        record.add_cost(
+            sum(s.get("cost_usd") or 0.0 for s in spend), sum(1 for s in spend if not s.get("priced"))
+        )
         step = int((snapshot.metadata or {}).get("step", 0) or 0)
         record.seq = int(last_seq) if last_seq > 0 else (step + 1) * _RECOVERY_SEQ_GAP_PER_STEP
 
@@ -203,7 +251,10 @@ class RunEngine:
         elif snapshot.next:
             # Checkpoint exists but the graph was mid-flight when the process died.
             record.status = STATUS_FAILED
-            record.error = "runtime restarted while the run was in progress"
+            record.error = (
+                "runtime restarted while the run was in progress; continue it to resume from "
+                f"the last checkpoint (next: {', '.join(snapshot.next)})"
+            )
         elif output:
             record.output = output
             record.status = STATUS_REJECTED if output.get("status") == "rejected" else STATUS_COMPLETED
@@ -245,18 +296,21 @@ class RunEngine:
             # aclosing(): leaving the loop early (budget, cancel, error) closes the LangGraph
             # stream right away, which cancels its in-flight node instead of leaking it.
             async with aclosing(
-                graph.astream(graph_input, config=config, stream_mode=["custom", "updates"])
+                # durability="sync": a step's checkpoint is written before the next step starts.
+                graph.astream(
+                    graph_input, config=config, stream_mode=["custom", "updates"], durability="sync"
+                )
             ) as stream:
                 async for mode, chunk in stream:
                     if mode == "custom":
+                        # The budget stops the run when the *next* node starts, not when the
+                        # usage arrives: by then the step that crossed the cap is checkpointed,
+                        # so a continue does not run (and pay for) it again.
+                        if _is_node_start(chunk) and record.over_budget():
+                            raise BudgetExceeded(record.budget_breach())
                         event = await self._from_custom(record, chunk)
                         if event:
                             yield event
-                        if event and event["usage"] and record.over_budget():
-                            raise BudgetExceeded(
-                                f"token budget exceeded: {record.usage['total_tokens']} "
-                                f"> {record.max_total_tokens}"
-                            )
                     elif mode == "updates" and isinstance(chunk, dict) and "__interrupt__" in chunk:
                         interrupted = True
                         interrupts = chunk["__interrupt__"]
@@ -273,9 +327,11 @@ class RunEngine:
             output = snapshot.values.get("output") or {}
             record.output = output
             record.status = STATUS_REJECTED if output.get("status") == "rejected" else STATUS_COMPLETED
-            yield await self._emit(
-                record, "DONE", payload={"output": output, "status": record.status}, usage=record.usage
-            )
+            done: dict[str, Any] = {"output": output, "status": record.status, "cost_usd": record.cost_usd}
+            if record.over_budget():
+                # The last step crossed the cap; its work is done, so the run completes, flagged.
+                done["budget_exceeded"] = record.budget_breach()
+            yield await self._emit(record, "DONE", payload=done, usage=record.usage)
         except BudgetExceeded as exc:
             record.status = STATUS_FAILED
             record.error = str(exc)
@@ -286,6 +342,11 @@ class RunEngine:
                     "error": str(exc),
                     "max_total_tokens": record.max_total_tokens,
                     "total_tokens": record.usage["total_tokens"],
+                    "max_cost_usd": record.max_cost_usd,
+                    "cost_usd": record.cost_usd,
+                    "unpriced_calls": record.unpriced_calls,
+                    # The checkpoint holds every finished step; continue with a higher cap.
+                    "resumable": True,
                 },
                 usage=record.usage,
             )
@@ -302,7 +363,7 @@ class RunEngine:
             yield await self._emit(
                 record,
                 "CANCELLED",
-                payload={"reason": record.cancel_reason, "while": "running"},
+                payload={"reason": record.cancel_reason, "while": "running", "resumable": True},
                 usage=record.usage,
             )
         except Exception as exc:  # noqa: BLE001 - surface every failure as an event
@@ -323,6 +384,9 @@ class RunEngine:
         usage = chunk.get("usage")
         if usage:
             record.add_usage(usage)
+        if kind == "TOKEN_USAGE":
+            record.add_cost(chunk.get("cost_usd") or 0.0, chunk.get("unpriced_calls") or 0)
+            payload["run_cost_usd"] = record.cost_usd
         return await self._emit(record, kind, node=chunk.get("node", ""), payload=payload, usage=usage)
 
     async def _emit(
@@ -352,6 +416,10 @@ class RunEngine:
         except Exception:  # noqa: BLE001 - the bus is observability, never the critical path
             log.warning("bus publish failed for run %s (%s)", record.run_id, kind, exc_info=True)
         return event
+
+
+def _is_node_start(chunk: Any) -> bool:
+    return isinstance(chunk, dict) and chunk.get("type") == "node_started"
 
 
 def _preview(graph_input: Any) -> str:

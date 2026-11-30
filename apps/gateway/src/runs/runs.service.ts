@@ -13,6 +13,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RunsGateway } from '../ws/runs.gateway';
 import { ApproveRunDto } from './dto/approve-run.dto';
 import { CancelRunDto } from './dto/cancel-run.dto';
+import { ContinueRunDto } from './dto/continue-run.dto';
 import { StartRunDto } from './dto/start-run.dto';
 
 const toJson = (value: unknown): Prisma.InputJsonValue => value as Prisma.InputJsonValue;
@@ -72,6 +73,7 @@ export class RunsService {
           input: dto.input,
           metadata: dto.metadata ?? {},
           max_total_tokens: dto.maxTotalTokens ?? 0,
+          max_cost_usd: dto.maxCostUsd ?? 0,
         }),
       ),
     );
@@ -98,6 +100,39 @@ export class RunsService {
           approved: dto.approved,
           feedback: dto.feedback ?? '',
           resume_payload_json: dto.payload ? JSON.stringify(dto.payload) : '',
+          last_seq: lastSeq,
+        }),
+      ),
+    );
+    return updated;
+  }
+
+  /**
+   * Continue a FAILED or CANCELLED run from its last checkpoint. The runtime refuses (and the
+   * stream fails the run again with its reason) when the checkpoint has nothing left to run.
+   */
+  async continue(id: string, dto: ContinueRunDto = {}): Promise<Run> {
+    const run = await this.get(id);
+    const stopped: RunStatus[] = [RunStatus.FAILED, RunStatus.CANCELLED];
+    if (!stopped.includes(run.status)) {
+      throw new ConflictException(`run ${id} is ${run.status}; only FAILED or CANCELLED runs can be continued`);
+    }
+    const lastSeq = await this.events.lastSeq(id);
+    const updated = await this.prisma.run.update({
+      where: { id },
+      data: { status: RunStatus.RUNNING, error: null },
+    });
+    const payload: Record<string, unknown> = { mode: 'continue' };
+    if (dto.maxTotalTokens !== undefined) payload['max_total_tokens'] = dto.maxTotalTokens;
+    if (dto.maxCostUsd !== undefined) payload['max_cost_usd'] = dto.maxCostUsd;
+    this.track(
+      this.consume(
+        id,
+        this.grpc.resumeRun({
+          run_id: id,
+          approved: false,
+          feedback: '',
+          resume_payload_json: JSON.stringify(payload),
           last_seq: lastSeq,
         }),
       ),

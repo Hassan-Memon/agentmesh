@@ -18,6 +18,7 @@ dependencies = [
     "pydantic>=2.8",
     "pydantic-settings>=2.4",
     "fastembed>=0.4",
+    "anthropic>=1.0",
 ]
 
 [project.optional-dependencies]

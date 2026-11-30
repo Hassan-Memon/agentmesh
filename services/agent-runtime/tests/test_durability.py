@@ -154,7 +154,7 @@ async def test_cancel_running_run_stops_the_model_call(runtime: Runtime) -> None
     await asyncio.wait_for(task, timeout=5)
 
     assert types(events) == ["RUN_STARTED", "NODE_STARTED", "CANCELLED"]
-    assert events[-1]["payload"] == {"reason": "too slow", "while": "running"}
+    assert events[-1]["payload"] == {"reason": "too slow", "while": "running", "resumable": True}
     assert record.status == "CANCELLED"
     assert record.task is None
 
