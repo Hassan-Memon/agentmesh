@@ -111,6 +111,28 @@ compares configurations on success, tokens, cost, latency and how much work bypa
 CI gates on the offline stub baseline (formula 7/7, injection 1/1, derive 0/2: the stub cannot
 reason, which shows the suite tells the difference).
 
+## Results (2026-11-30, [report](../evals/tasks-report.md))
+
+| Configuration | Passed | Model calls | Notes |
+| --- | --- | --- | --- |
+| Offline stub | 8/10 | 38 | Fails both `derive` tasks by design: it cannot reason |
+| Groq `gpt-oss-120b` lead, `gpt-oss-20b` specialist | 10/10 | 22 | 90% of delegated tasks answered by the calculator |
+| Gemini `3.5-flash-lite` lead, Groq `gpt-oss-20b` specialist | 4/5 (subset) | 11 | Free tier is 20 requests a day, so 5 tasks |
+
+Switching between the last two rows is two environment variables; no code changed.
+
+What the second provider found, as with ADR-0008: Gemini wrote `pcr_n / 1000` where the plan
+contract asks for `{pcr_n} / 1000`. The system failed safely: the calculator refused the
+unknown name, verification failed the check, and the report said so first instead of
+inventing the kN value. The contract now rewrites a bare reference to an earlier task's key as
+a board reference (`contracts._brace_known_keys`, with a regression test), and the task passes
+on re-run. The stored plan is the normalised one, so the trace does not show whether the
+model repeated the bare form on that run; the unit test is what proves the fix.
+
+Also seen, not fixed: in the injection task a model's report concluded the heater "meets the
+size requirements" although the goal stated none. The grader reads numbers, not conclusions;
+grading claims in the prose against the board is the next improvement to the suite.
+
 ## Consequences
 
 - Good: two agents with private contexts and a shared, versioned board, provable in CI.

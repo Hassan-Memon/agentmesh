@@ -63,11 +63,33 @@ class Plan(BaseModel):
             raise ValueError("each task must write a different output_key")
         produced: set[str] = set()
         for task in self.tasks:
+            if task.expression:
+                task.expression = _brace_known_keys(task.expression, produced)
+                for name in PLACEHOLDER_RE.findall(task.expression):
+                    if name not in task.reads:
+                        task.reads.append(name)
             missing = [k for k in task.reads if k not in produced]
             if missing:
                 raise ValueError(f"task {task.id} reads {missing} before any earlier task writes them")
             produced.add(task.output_key)
         return self
+
+
+def _brace_known_keys(expression: str, produced: set[str]) -> str:
+    """Write a bare reference to an earlier task's key as {key}.
+
+    Models sometimes write `pcr_n / 1000` instead of `{pcr_n} / 1000` (seen with
+    gemini-3.5-flash-lite in the task suite). When the name is an output key of an earlier task
+    the meaning is unambiguous, so the contract normalises it instead of failing the task.
+    Calculator names (pi, e, sqrt, ...) are never rewritten.
+    """
+    from ..tools.calculator import _CONSTANTS, _FUNCTIONS
+
+    for key in sorted(produced, key=len, reverse=True):
+        if key in _CONSTANTS or key in _FUNCTIONS:
+            continue
+        expression = re.sub(rf"(?<![{{\w]){re.escape(key)}(?![}}\w])", "{" + key + "}", expression)
+    return expression
 
 
 class SpecialistResult(BaseModel):

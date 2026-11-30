@@ -1,0 +1,65 @@
+{
+  "label": "gemini-flash-lite-after-bare-key-fix",
+  "date": "2026-11-30",
+  "models": [
+    {
+      "role": "lead",
+      "chain": [
+        "gemini:gemini-3.5-flash-lite"
+      ],
+      "priced": [
+        false
+      ]
+    },
+    {
+      "role": "specialist",
+      "chain": [
+        "groq:openai/gpt-oss-20b"
+      ],
+      "priced": [
+        false
+      ]
+    }
+  ],
+  "demo_mode": false,
+  "summary": {
+    "tasks": 1,
+    "passed": 1,
+    "success_rate": 1.0,
+    "by_category": {
+      "formula": "1/1"
+    },
+    "total_tokens": 1151,
+    "tokens_per_task": 1151,
+    "cost_usd": 0.0,
+    "unpriced_calls": 2,
+    "model_calls": 2,
+    "latency_p50_s": 2.03,
+    "latency_max_s": 2.03,
+    "direct_route_share": 1.0
+  },
+  "tasks": [
+    {
+      "id": "euler_buckling",
+      "category": "formula",
+      "passed": true,
+      "status": "DONE",
+      "found": [
+        1754596.2,
+        1754.5962
+      ],
+      "missing": [],
+      "verified": true,
+      "total_tokens": 1151,
+      "cost_usd": 0.0,
+      "unpriced_calls": 2,
+      "latency_s": 2.033,
+      "model_calls": 2,
+      "routes": {
+        "direct": 2,
+        "specialist": 0
+      },
+      "error": ""
+    }
+  ]
+}

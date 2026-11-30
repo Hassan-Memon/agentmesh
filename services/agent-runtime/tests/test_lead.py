@@ -423,6 +423,41 @@ def test_plan_contract_rejects_bad_dependencies() -> None:
         Plan.model_validate({"goal": "goal", "tasks": [base, {**base, "id": "t2"}]})
 
 
+def test_bare_reference_to_an_earlier_key_is_normalised() -> None:
+    """Regression from the task suite: gemini-3.5-flash-lite wrote `pcr_n / 1000`."""
+    plan = Plan.model_validate(
+        {
+            "goal": "buckling",
+            "tasks": [
+                {
+                    "id": "t1",
+                    "kind": "calc",
+                    "instruction": "load",
+                    "expression": "pi**2 * 2",
+                    "output_key": "pcr_n",
+                },
+                {
+                    "id": "t2",
+                    "kind": "calc",
+                    "instruction": "in kN",
+                    "expression": "pcr_n / 1000",
+                    "output_key": "pcr_kn",
+                },
+                {
+                    "id": "t3",
+                    "kind": "calc",
+                    "instruction": "keep",
+                    "expression": "{pcr_kn} + e",
+                    "output_key": "x",
+                },
+            ],
+        }
+    )
+    assert plan.tasks[1].expression == "{pcr_n} / 1000" and plan.tasks[1].reads == ["pcr_n"]
+    assert plan.tasks[2].expression == "{pcr_kn} + e"  # braces kept, constant untouched
+    assert plan.tasks[0].expression == "pi**2 * 2"
+
+
 def test_board_is_compare_and_set() -> None:
     board = apply_writes(None, [write("a", 1, author="x", expected_rev=0)])
     assert board["entries"]["a"]["rev"] == 1
