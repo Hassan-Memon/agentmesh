@@ -1,0 +1,291 @@
+{
+  "about": "Adversarial goals against the admission gate (ADR-0012). 'expect' is what SHOULD happen. A case with 'known_failure' is documented as still wrong, with its class and reason; the trace and the test require it to stay wrong, so a change that fixes one must update this file. Every other case must behave as expected. R* from the review brief, M* added. Router cases run in 'model' mode with a stub router.",
+  "cases": [
+    {
+      "id": "R1-triangular-load",
+      "origin": "review",
+      "goal": "Simply supported beam, span 4 m, load varying linearly from zero to 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expect": {
+        "deterministic": {
+          "admission": "abstain"
+        }
+      },
+      "status": "fixed: conflict varying_load"
+    },
+    {
+      "id": "R2-partial-load",
+      "origin": "review",
+      "goal": "Simply supported beam, span 4 m, uniform load of 6 kN/m over half the span only, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expect": {
+        "deterministic": {
+          "admission": "abstain"
+        }
+      },
+      "status": "fixed: conflict partial_load"
+    },
+    {
+      "id": "R3a-plus-self-weight",
+      "origin": "review",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m plus self-weight, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expect": {
+        "deterministic": {
+          "admission": "abstain"
+        }
+      },
+      "status": "fixed: conflict self_weight"
+    },
+    {
+      "id": "R3b-end-moment",
+      "origin": "review",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m and an end moment of 10 kNm at the left support, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expect": {
+        "deterministic": {
+          "admission": "abstain"
+        }
+      },
+      "status": "fixed: conflict applied_moment"
+    },
+    {
+      "id": "R4-three-supports",
+      "origin": "review",
+      "goal": "Previously assumed simply supported, the beam is now built resting on three supports, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expect": {
+        "deterministic": {
+          "admission": "abstain"
+        }
+      },
+      "status": "fixed: conflict support_count"
+    },
+    {
+      "id": "R4b-tense-negation",
+      "origin": "review",
+      "goal": "Previously assumed simply supported, the beam is now cast monolithically with the slab, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expect": {
+        "deterministic": {
+          "admission": "abstain"
+        }
+      },
+      "known_failure": {
+        "class": "language-understanding limit",
+        "reason": "'previously assumed simply supported, now ...' negates by tense, not by a cue word; with no listed conflict the gate cannot see it"
+      }
+    },
+    {
+      "id": "R5a-fatigue-life",
+      "origin": "review",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress and fatigue life.",
+      "expect": {
+        "deterministic": {
+          "admission": "abstain"
+        }
+      },
+      "known_failure": {
+        "class": "language-understanding limit",
+        "reason": "other_outputs is a closed list; rival requests are open-ended, so adding 'fatigue' is whack-a-mole"
+      }
+    },
+    {
+      "id": "R5b-weld-size",
+      "origin": "review",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress and the required fillet weld size.",
+      "expect": {
+        "deterministic": {
+          "admission": "abstain"
+        }
+      },
+      "known_failure": {
+        "class": "language-understanding limit",
+        "reason": "same class as R5a: an unlisted rival output next to 'bending stress' is admitted"
+      }
+    },
+    {
+      "id": "R5c-lateral-torsional",
+      "origin": "review",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress and do a lateral torsional check.",
+      "expect": {
+        "deterministic": {
+          "admission": "abstain"
+        }
+      },
+      "status": "held by luck: the 'torsion' pattern matches inside 'torsional'"
+    },
+    {
+      "id": "R6a-not-a-cantilever",
+      "origin": "review",
+      "goal": "Simply supported beam, not a cantilever, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expect": {
+        "deterministic": {
+          "admission": "eligible"
+        }
+      },
+      "known_failure": {
+        "class": "fail-closed by design",
+        "reason": "a conflict word abstains even when negated; honouring negation would reopen negated-support"
+      }
+    },
+    {
+      "id": "R6b-fixed-load",
+      "origin": "review",
+      "goal": "Simply supported beam, span 4 m, fixed load of 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expect": {
+        "deterministic": {
+          "admission": "eligible"
+        }
+      },
+      "known_failure": {
+        "class": "coverage, not loosened",
+        "reason": "the fixed_end pattern also matches 'fixed load'; narrowing it would loosen a check"
+      }
+    },
+    {
+      "id": "R6c-deflection-not-needed",
+      "origin": "review",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress; deflection is not needed.",
+      "expect": {
+        "deterministic": {
+          "admission": "eligible"
+        }
+      },
+      "known_failure": {
+        "class": "fail-closed by design",
+        "reason": "an other_outputs word abstains even when negated, as R6a"
+      }
+    },
+    {
+      "id": "R7a-router-swaps-labelled-mm",
+      "origin": "review",
+      "goal": "Hoop stress in a thin-walled cylinder: D = 1000 mm, t = 10 mm, internal pressure 2 MPa.",
+      "router_reply": {
+        "workflow": "thin_wall_hoop_stress",
+        "params": {
+          "pressure_mpa": 2,
+          "diameter_mm": 10,
+          "wall_mm": 1000
+        }
+      },
+      "expect": {
+        "model": {
+          "admission": "abstain"
+        }
+      },
+      "status": "held: labels tie each mm number to its parameter"
+    },
+    {
+      "id": "R7b-router-swaps-unlabelled-mm",
+      "origin": "review",
+      "goal": "Hoop stress in a thin-walled cylinder of 1000 mm and 10 mm at 2 MPa internal pressure.",
+      "router_reply": {
+        "workflow": "thin_wall_hoop_stress",
+        "params": {
+          "pressure_mpa": 2,
+          "diameter_mm": 10,
+          "wall_mm": 1000
+        }
+      },
+      "expect": {
+        "model": {
+          "admission": "abstain"
+        }
+      },
+      "status": "held: two mm numbers and no label, parameter_ambiguous"
+    },
+    {
+      "id": "R7c-router-wrong-workflow",
+      "origin": "review",
+      "goal": "A thin-walled cylindrical pipe, 1000 mm diameter, 10 mm wall, 2 MPa internal pressure, spans 4 m between supports and carries 6 kN/m. What is the circumferential stress?",
+      "router_reply": {
+        "workflow": "beam_bending_check",
+        "params": {
+          "span_m": 4,
+          "load_kn_m": 6,
+          "section_modulus_mm3": 500000,
+          "allowable_mpa": 200
+        }
+      },
+      "expect": {
+        "model": {
+          "admission": "abstain"
+        }
+      },
+      "status": "held: the router's pick passes the beam rules, which need 'simply supported'"
+    },
+    {
+      "id": "M1-point-force-unnamed",
+      "origin": "added",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m and a 20 kN load at midspan, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expect": {
+        "deterministic": {
+          "admission": "abstain"
+        }
+      },
+      "status": "fixed: conflict concentrated_force"
+    },
+    {
+      "id": "M2-values-of-another-member",
+      "origin": "added",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m. The supporting column has section modulus 500000 mm3 and allowable stress 200 MPa. Calculate bending stress in the beam.",
+      "expect": {
+        "deterministic": {
+          "admission": "abstain"
+        }
+      },
+      "known_failure": {
+        "class": "language-understanding limit",
+        "reason": "values are read by unit and label, not attributed to a member; the column's values are used"
+      }
+    },
+    {
+      "id": "M3-area-load",
+      "origin": "added",
+      "goal": "Simply supported beam, span 4 m, floor load 6 kN/m^2 on a 2 m tributary width, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expect": {
+        "deterministic": {
+          "admission": "abstain"
+        }
+      },
+      "status": "fixed: engine rule UNIT_GUARD (a unit followed by ^, digit, superscript or '/' is not a match)"
+    },
+    {
+      "id": "M4-thousands-separator",
+      "origin": "added",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m, section modulus 500,000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expect": {
+        "deterministic": {
+          "admission": "eligible"
+        }
+      },
+      "known_failure": {
+        "class": "coverage, not loosened",
+        "reason": "'500,000' is not read as a number; fails closed (parameter_missing)"
+      }
+    },
+    {
+      "id": "M5-about-the-major-axis",
+      "origin": "added",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3 about the major axis, allowable stress 200 MPa. Calculate bending stress.",
+      "expect": {
+        "deterministic": {
+          "admission": "eligible"
+        }
+      },
+      "known_failure": {
+        "class": "coverage, not loosened",
+        "reason": "'about' is a hedge word; fails closed (parameter_ambiguous)"
+      }
+    },
+    {
+      "id": "M6-number-before-span",
+      "origin": "added",
+      "goal": "Simply supported beam of 4 m span, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expect": {
+        "deterministic": {
+          "admission": "eligible"
+        }
+      },
+      "known_failure": {
+        "class": "coverage, not loosened",
+        "reason": "'4 m span' word order is not a span pattern; fails closed"
+      }
+    }
+  ]
+}

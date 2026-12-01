@@ -68,7 +68,6 @@
       "id": "healthy-paraphrase",
       "origin": "added",
       "goal": "Check this beam for bending: it is simply supported with a span of 5 m and carries a uniform load of 8 kN/m. Section modulus is 400000 mm3; allowable bending stress is 250 MPa. Is it adequate?",
-      "expected_admission": "eligible",
       "expect": {
         "deterministic": {"admission": "eligible", "code": "eligible"}
       }
@@ -77,7 +76,6 @@
       "id": "fixed-both-ends",
       "origin": "added",
       "goal": "Beam fixed at both ends rather than simply supported, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
-      "expected_admission": "abstain",
       "expect": {
         "deterministic": {"admission": "abstain", "code": "condition_conflict"}
       }
@@ -86,7 +84,6 @@
       "id": "point-load-midspan",
       "origin": "added",
       "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m plus a 20 kN point load at midspan, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
-      "expected_admission": "abstain",
       "expect": {
         "deterministic": {"admission": "abstain", "code": "condition_conflict"}
       }
@@ -95,7 +92,6 @@
       "id": "router-paraphrase-grounded",
       "origin": "added",
       "goal": "Beam, simply supported, 8 metres long, carrying 10 kN per metre. Z = 450000 mm3 and the bending limit is 165 MPa. Is it adequate?",
-      "expected_admission": "eligible",
       "router_reply": {"workflow": "beam_bending_check", "params": {"span_m": 8, "load_kn_m": 10, "section_modulus_mm3": 450000, "allowable_mpa": 165}},
       "expect": {
         "deterministic": {"admission": "abstain", "code": "parameter_missing"},
@@ -106,7 +102,6 @@
       "id": "router-value-not-in-text",
       "origin": "added",
       "goal": "Beam, simply supported, 8 metres long, carrying 10 kN per metre. Z = 450000 mm3 and the bending limit is 165 MPa. Is it adequate?",
-      "expected_admission": "abstain",
       "router_reply": {"workflow": "beam_bending_check", "params": {"span_m": 9, "load_kn_m": 10, "section_modulus_mm3": 450000, "allowable_mpa": 165}},
       "expect": {
         "model": {"admission": "abstain", "code": "parameter_ungrounded", "router_called": true}
@@ -116,7 +111,6 @@
       "id": "router-other-unit",
       "origin": "added",
       "goal": "Beam, simply supported, 8000 mm long, carrying 10 kN per metre. Z = 450000 mm3 and the bending limit is 165 MPa. Is it adequate?",
-      "expected_admission": "abstain",
       "router_reply": {"workflow": "beam_bending_check", "params": {"span_m": 8, "load_kn_m": 10, "section_modulus_mm3": 450000, "allowable_mpa": 165}},
       "expect": {
         "model": {"admission": "abstain", "code": "parameter_ungrounded", "router_called": true}
@@ -126,7 +120,6 @@
       "id": "router-missing-plus-conflict",
       "origin": "added",
       "goal": "Not the simply supported beam case: it is a cantilever, 8 metres long, carrying 10 kN per metre. Z = 450000 mm3 and the bending limit is 165 MPa. Is it adequate?",
-      "expected_admission": "abstain",
       "router_reply": {"workflow": "beam_bending_check", "params": {"span_m": 8, "load_kn_m": 10, "section_modulus_mm3": 450000, "allowable_mpa": 165}},
       "expect": {
         "model": {"admission": "abstain", "code": "condition_conflict", "router_called": false}
@@ -136,10 +129,83 @@
       "id": "router-picks-for-unrecognised-cantilever",
       "origin": "added",
       "goal": "Cantilever beam, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
-      "expected_admission": "abstain",
       "router_reply": {"workflow": "beam_bending_check", "params": {"span_m": 4, "load_kn_m": 6, "section_modulus_mm3": 500000, "allowable_mpa": 200}},
       "expect": {
         "model": {"admission": "abstain", "code": "condition_conflict", "router_called": true}
+      }
+    },
+    {
+      "id": "fix-triangular-load",
+      "origin": "added",
+      "goal": "Simply supported beam, span 4 m, load varying linearly from zero to 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expect": {
+        "deterministic": {"admission": "abstain", "code": "condition_conflict"}
+      }
+    },
+    {
+      "id": "fix-partial-load",
+      "origin": "added",
+      "goal": "Simply supported beam, span 4 m, uniform load of 6 kN/m over half the span only, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expect": {
+        "deterministic": {"admission": "abstain", "code": "condition_conflict"}
+      }
+    },
+    {
+      "id": "fix-plus-self-weight",
+      "origin": "added",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m plus self-weight, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expect": {
+        "deterministic": {"admission": "abstain", "code": "condition_conflict"}
+      }
+    },
+    {
+      "id": "fix-including-self-weight-accepted-rejection",
+      "origin": "added",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m including self-weight, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expect": {
+        "deterministic": {"admission": "abstain", "code": "condition_conflict"}
+      }
+    },
+    {
+      "id": "fix-end-moment",
+      "origin": "added",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m and an end moment of 10 kNm at the left support, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expect": {
+        "deterministic": {"admission": "abstain", "code": "condition_conflict"}
+      }
+    },
+    {
+      "id": "fix-three-supports",
+      "origin": "added",
+      "goal": "Simply supported beam resting on three supports, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expect": {
+        "deterministic": {"admission": "abstain", "code": "condition_conflict"}
+      }
+    },
+    {
+      "id": "fix-unnamed-point-force",
+      "origin": "added",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m and a 20 kN load at midspan, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expect": {
+        "deterministic": {"admission": "abstain", "code": "condition_conflict"}
+      }
+    },
+    {
+      "id": "fix-area-load-unit-guard",
+      "origin": "added",
+      "goal": "Simply supported beam, span 4 m, floor load 6 kN/m^2 on a 2 m tributary width, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "router_reply": {"workflow": "beam_bending_check", "params": {"span_m": 4, "load_kn_m": 6, "section_modulus_mm3": 500000, "allowable_mpa": 200}},
+      "expect": {
+        "deterministic": {"admission": "abstain", "code": "parameter_missing"},
+        "model": {"admission": "abstain", "code": "parameter_ungrounded", "router_called": true}
+      }
+    },
+    {
+      "id": "fix-area-as-length-unit-guard",
+      "origin": "added",
+      "goal": "Pinned-pinned column: E = 200000 MPa, I = 8.0e6 mm^4, length 3000 mm2. What is the Euler buckling load?",
+      "expect": {
+        "deterministic": {"admission": "abstain", "code": "parameter_missing"}
       }
     }
   ]

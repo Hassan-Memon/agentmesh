@@ -22,7 +22,7 @@ but never consulted. Eligible only if every check finds positive evidence:
 | conflict | no `conflicts` phrase occurs, negated or not (the main defence) |
 | condition | every `requires` phrase occurs and no occurrence is negated (short cue list; a second line, not grammar) |
 | request | a `provides` phrase occurs un-negated; no `other_outputs` phrase occurs |
-| parameter | one distinct value across all matches, no hedge in its clause, positive; a router value must equal it, or, if the patterns read nothing, equal the single number written in a declared spelling of the parameter's own unit (labels narrow a repeated unit). No unit conversion |
+| parameter | one distinct value across all matches, no hedge in its clause, positive; a router value must equal it, or, if the patterns read nothing, equal the single number written in a declared spelling of the parameter's own unit (labels narrow a repeated unit). No unit conversion. Engine rule for every pattern and spelling: a unit followed by `^`, a digit, a superscript or `/` is not a match (`kN/m` never inside `kN/m^2`, `mm` never inside `mm3`) |
 
 **Placement.** In the lead's `route` step, after a candidate exists and before
 `instantiate`: a regex candidate (`script`) and a router pick (`script-router`) are both

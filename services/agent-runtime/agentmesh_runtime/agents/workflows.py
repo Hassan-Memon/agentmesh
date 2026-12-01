@@ -45,8 +45,13 @@ BUILTIN_DIR = Path(__file__).resolve().parents[1] / "workflows"
 _NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
 
 
-# After a unit spelling: not part of a longer unit ("m" in "mm", "m^3", "m/s").
-_UNIT_END = r"(?![\w^/²³⁴*])"
+# Engine rule (ADR-0012): a unit match is invalid when the unit continues, i.e. it is followed
+# by "^", a digit, a superscript or another "/". So "kN/m" never matches inside "kN/m^2",
+# "mm" never inside "mm3", "m" never inside "m/s". It is appended to every parameter pattern
+# (whose unit is at the end, or followed by required whitespace) and to every unit spelling.
+UNIT_GUARD = r"(?![\^/\d¹²³⁴⁵⁶⁷⁸⁹⁰])"
+# A unit spelling also must not run into a letter or "*" ("m" in "mm", "kN*m").
+_UNIT_END = UNIT_GUARD + r"(?![\w*])"
 
 
 class Parameter(BaseModel):
@@ -80,7 +85,8 @@ class Parameter(BaseModel):
         """Every (value, start, end) the parameter's own patterns read, not just the first."""
         found = []
         for pattern in self.patterns:
-            for m in re.finditer(pattern.replace("NUM", f"({_NUMBER})"), goal, flags=re.IGNORECASE):
+            regex = pattern.replace("NUM", f"({_NUMBER})") + UNIT_GUARD
+            for m in re.finditer(regex, goal, flags=re.IGNORECASE):
                 index = next((i for i, g in enumerate(m.groups(), 1) if g is not None), None)
                 if index is not None:
                     found.append((float(m.group(index)), m.start(), m.end()))

@@ -33,6 +33,10 @@ from .conftest import collect
 CASES_FILE = Path(__file__).resolve().parents[3] / "docs" / "evals" / "admission" / "cases.json"
 CASES = json.loads(CASES_FILE.read_text(encoding="utf-8"))["cases"]
 RUNS = [pytest.param(case, mode, id=f"{case['id']}-{mode}") for case in CASES for mode in case["expect"]]
+REDTEAM = json.loads((CASES_FILE.parent / "redteam-cases.json").read_text(encoding="utf-8"))["cases"]
+REDTEAM_RUNS = [
+    pytest.param(case, mode, id=f"{case['id']}-{mode}") for case in REDTEAM for mode in case["expect"]
+]
 
 
 class Stub(StubChatModel):
@@ -120,6 +124,43 @@ def test_the_six_supplied_cases_are_present_with_their_expected_admission() -> N
         "missing-parameter",
     ]
     assert all(c["expect"]["deterministic"]["admission"] == c["expected_admission"] for c in supplied)
+
+
+@pytest.mark.parametrize(("case", "mode"), REDTEAM_RUNS)
+async def test_redteam_case_behaves_as_documented(runtime: Runtime, case: dict[str, Any], mode: str) -> None:
+    """Every red-team goal behaves as its file says: fixed or held cases give the right admission,
+    documented known failures stay wrong. Fixing a known failure must update the file."""
+    _, out, _ = await run(runtime, case["goal"], mode, case.get("router_reply"))
+    actual = "eligible" if out["plan_route"] in ("script", "script-router") else "abstain"
+    should = case["expect"][mode]["admission"]
+    if case.get("known_failure"):
+        assert actual != should, f"{case['id']} no longer fails: update redteam-cases.json"
+    else:
+        assert actual == should, out.get("admission")
+
+
+def test_unit_guard_applies_to_every_parameter_of_every_workflow() -> None:
+    """A unit followed by ^, a digit, a superscript or '/' is never read as that unit."""
+    library = WorkflowLibrary.load(BUILTIN_DIR)
+    samples = {
+        "span_m": "span 4 m",
+        "load_kn_m": "6 kN/m",
+        "section_modulus_mm3": "section modulus 500000 mm3",
+        "allowable_mpa": "allowable stress 200 MPa",
+        "e_mpa": "E = 200000 MPa",
+        "i_mm4": "I = 8e6 mm^4",
+        "length_mm": "length 3000 mm",
+        "pressure_mpa": "2 MPa",
+        "diameter_mm": "diameter 1000 mm",
+        "wall_mm": "wall thickness 10 mm",
+    }
+    for name in library.names():
+        for parameter in library.get(name).parameters:  # type: ignore[union-attr]
+            healthy = samples[parameter.name]
+            assert parameter.occurrences(healthy + "."), (name, parameter.name)
+            for tail in ("^2", "2", "²", "/s"):
+                assert parameter.occurrences(healthy + tail) == [], (name, parameter.name, tail)
+                assert parameter.unit_occurrences(healthy + tail) == [], (name, parameter.name, tail)
 
 
 # ----------------------------------------------------------------- forwarding to the router

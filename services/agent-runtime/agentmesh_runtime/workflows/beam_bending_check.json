@@ -144,6 +144,30 @@
       {
         "id": "point_load",
         "pattern": "point load|concentrated load"
+      },
+      {
+        "id": "concentrated_force",
+        "pattern": "\\d\\s*kN\\b(?!\\s*(?:/|per\\b))"
+      },
+      {
+        "id": "applied_moment",
+        "pattern": "\\d\\s*kN\\s*[·*-]?\\s*m\\b|\\b(?:end|applied|support|external) moments?\\b"
+      },
+      {
+        "id": "varying_load",
+        "pattern": "\\bvar(?:y|ies|ying)\\b|linearly|triangular|trapezoidal|non[ -]?uniform"
+      },
+      {
+        "id": "partial_load",
+        "pattern": "\\bpartial(?:ly)?\\b|over (?:half|part|a part|a portion|a third|a quarter|one[ -](?:third|quarter))(?: of)? the span|over \\d+(?:\\.\\d+)?\\s*m of"
+      },
+      {
+        "id": "support_count",
+        "pattern": "\\b(?:three|four|five|six|several|multiple|[3-9])\\s+supports\\b|\\bintermediate supports?\\b|\\b(?:central|middle|midspan) supports?\\b"
+      },
+      {
+        "id": "self_weight",
+        "pattern": "self[ -]?weight|own weight"
       }
     ],
     "provides": [

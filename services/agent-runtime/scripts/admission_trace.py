@@ -91,7 +91,8 @@ def load_cases(path: Path) -> list[dict[str, Any]]:
     data = json.loads(path.read_text(encoding="utf-8"))
     cases = data["cases"] if isinstance(data, dict) else data
     for case in cases:  # a bare list (the supplied file) is deterministic-only
-        case.setdefault("expect", {"deterministic": {"admission": case["expected_admission"]}})
+        if "expect" not in case:
+            case["expect"] = {"deterministic": {"admission": case["expected_admission"]}}
     return cases
 
 
@@ -136,6 +137,7 @@ async def trace_case(runtime: Any, case: dict[str, Any], mode: str) -> dict[str,
     if mode == "model" and "router_called" in expect:
         correct = correct and (router_calls > 0) is expect["router_called"]
     workflow = out.get("workflow") or {}
+    known = case.get("known_failure")
     return {
         "id": case["id"],
         "origin": case.get("origin", "supplied"),
@@ -147,6 +149,10 @@ async def trace_case(runtime: Any, case: dict[str, Any], mode: str) -> dict[str,
         "actual_admission": actual,
         "actual_code": final_code,
         "correct": correct,
+        # A documented known failure is expected to stay wrong; either way round is "as documented".
+        "known_failure": known,
+        "as_documented": correct is not bool(known),
+        "status": case.get("status"),
         "final_event": events[-1]["type"],
         "plan_route": plan_route,
         "route_log": route_log,
@@ -196,7 +202,9 @@ def markdown(meta: dict[str, Any], rows: list[dict[str, Any]]) -> str:
         f"- commit: `{meta['commit']}`",
         "- offline: stub models for every role, no provider configured, non-loopback sockets refused",
         f"- cases: `{meta['cases']}`",
-        f"- correct: **{meta['correct']}/{meta['total']}** case-mode runs",
+        f"- correct: **{meta['correct']}/{meta['total']}** case-mode runs"
+        + (f"; documented known failures: {meta['known_failures']}" if meta["known_failures"] else ""),
+        f"- unexpected results: **{meta['unexpected']}**",
         "",
         "| case | origin | mode | expected | actual | ok | route | final code | params | report by "
         "| router calls | other model calls | tool calls |",
@@ -205,7 +213,10 @@ def markdown(meta: dict[str, Any], rows: list[dict[str, Any]]) -> str:
     for r in rows:
         params = ", ".join(f"{k}={v:g}" for k, v in (r["params"] or {}).items()) or "-"
         expected = r["expected_admission"] + (f" ({r['expected_code']})" if r["expected_code"] else "")
-        ok = "yes" if r["correct"] else "**NO**"
+        if r["known_failure"]:
+            ok = "known failure" if not r["correct"] else "**NOW PASSES: update the file**"
+        else:
+            ok = "yes" if r["correct"] else "**NO**"
         lines.append(
             f"| {r['id']} | {r['origin']} | {r['mode']} | {expected} | {r['actual_admission']} | "
             f"{ok} | {r['plan_route']} | {r['actual_code'] or '-'} | {params} | "
@@ -219,6 +230,11 @@ def markdown(meta: dict[str, Any], rows: list[dict[str, Any]]) -> str:
             f"> {r['goal']}",
             "",
         ]
+        if r["known_failure"]:
+            kf = r["known_failure"]
+            lines.append(f"- **known failure** ({kf['class']}): {kf['reason']}")
+        elif r["status"]:
+            lines.append(f"- status: {r['status']}")
         if r["router_reply"] is not None:
             lines.append(f"- router reply (stub): `{json.dumps(r['router_reply'])}`")
         lines.append(f"- route log: `{r['route_log']}`")
@@ -248,6 +264,8 @@ def main() -> int:
         "generated": datetime.now(UTC).isoformat(timespec="seconds"),
         "correct": sum(r["correct"] for r in rows),
         "total": len(rows),
+        "known_failures": sum(bool(r["known_failure"]) for r in rows),
+        "unexpected": sum(not r["as_documented"] for r in rows),
     }
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -256,13 +274,20 @@ def main() -> int:
     )
     (out / f"{args.label}.md").write_text(markdown(meta, rows) + "\n", encoding="utf-8")
     for r in rows:
+        verdict = "ok   " if r["correct"] else ("KNOWN" if r["known_failure"] else "WRONG")
+        if r["known_failure"] and r["correct"]:
+            verdict = "NOW-PASSES"
         print(
-            f"{r['id']:<42} {r['mode']:<13} expected={r['expected_admission']:<9} "
-            f"actual={r['actual_admission']:<9} {'ok   ' if r['correct'] else 'WRONG'} "
+            f"{r['id']:<44} {r['mode']:<13} expected={r['expected_admission']:<9} "
+            f"actual={r['actual_admission']:<9} {verdict} "
             f"route={r['plan_route']:<13} code={r['actual_code'] or '-'}"
         )
-    print(f"{meta['correct']}/{meta['total']} correct -> {out / (args.label + '.json')}")
-    return 0 if meta["correct"] == meta["total"] else 1
+    print(
+        f"{meta['correct']}/{meta['total']} correct, {meta['known_failures']} documented known failures, "
+        f"{meta['unexpected']} unexpected -> {out / (args.label + '.json')}"
+    )
+    # Exit 0 only when every run is as documented: expected results hold, known failures stay known.
+    return 0 if meta["unexpected"] == 0 else 1
 
 
 if __name__ == "__main__":
