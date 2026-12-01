@@ -13,6 +13,12 @@
       "unit": "MPa",
       "patterns": [
         "NUM\\s*MPa"
+      ],
+      "unit_aliases": [
+        "MPa"
+      ],
+      "labels": [
+        "pressure"
       ]
     },
     {
@@ -22,6 +28,13 @@
       "patterns": [
         "NUM\\s*mm\\s+(?:internal |inner )?diameter",
         "diameter(?: of| is|:| =)?\\s*NUM\\s*mm"
+      ],
+      "unit_aliases": [
+        "mm"
+      ],
+      "labels": [
+        "diameter",
+        "\\bD\\b"
       ]
     },
     {
@@ -31,6 +44,14 @@
       "patterns": [
         "NUM\\s*mm\\s+wall",
         "wall(?: thickness)?(?: of| is|:| =)?\\s*NUM\\s*mm"
+      ],
+      "unit_aliases": [
+        "mm"
+      ],
+      "labels": [
+        "wall",
+        "thickness",
+        "\\bt\\b"
       ]
     }
   ],
@@ -46,5 +67,59 @@
   ],
   "report": [
     "Hoop stress (p D / 2 t): {hoop_stress_mpa}."
-  ]
+  ],
+  "admission": {
+    "requires": [
+      {
+        "id": "thin_walled",
+        "pattern": "thin[ -]?walled"
+      },
+      {
+        "id": "cylinder",
+        "pattern": "cylind"
+      }
+    ],
+    "conflicts": [
+      {
+        "id": "thick_walled",
+        "pattern": "thick[ -]?walled"
+      },
+      {
+        "id": "sphere",
+        "pattern": "spher"
+      },
+      {
+        "id": "external_pressure",
+        "pattern": "external pressure|vacuum"
+      }
+    ],
+    "provides": [
+      {
+        "id": "hoop_stress",
+        "pattern": "hoop stress"
+      },
+      {
+        "id": "circumferential",
+        "pattern": "circumferential stress"
+      }
+    ],
+    "other_outputs": [
+      {
+        "id": "longitudinal",
+        "pattern": "longitudinal stress|axial stress"
+      },
+      {
+        "id": "von_mises",
+        "pattern": "von mises|equivalent stress"
+      },
+      {
+        "id": "required_thickness",
+        "pattern": "required (?:wall )?thickness"
+      },
+      {
+        "id": "burst",
+        "pattern": "burst"
+      }
+    ]
+  }
 }

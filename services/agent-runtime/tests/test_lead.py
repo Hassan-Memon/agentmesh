@@ -395,10 +395,39 @@ async def test_router_model_picks_the_script_for_a_paraphrased_goal(runtime: Run
         {"workflow": "beam_bending_check", "params": "all of them"},  # not the contract
     ],
 )
-async def test_a_router_answer_that_cannot_be_used_falls_back_to_the_lead(runtime: Runtime, decision) -> None:
+async def test_a_router_answer_that_cannot_be_used_is_never_executed(runtime: Runtime, decision) -> None:
+    # PARAPHRASE is recognised as the beam workflow: the admission gate (ADR-0012) asked the
+    # router only because the regex could not read the values. An unusable answer leaves the
+    # gate's parameter_missing in place: the run abstains, and the lead model is not asked.
     small = RouterStub(model_name="small", decision=decision)
     engine = lead_engine(runtime, lead=Recorder(model_name="lead-a"), specialist=small, lead_router="model")
     events = await collect(engine.start_run("wf3", "lead", PARAPHRASE))
+    assert events[-1]["type"] == "DONE"
+    out = events[-1]["payload"]["output"]
+    assert out["plan_route"] == "abstain" and out["admission"]["code"] == "parameter_missing"
+    assert "lead-a" not in Recorder.calls
+    assert not [e for e in events if e["type"] == "TOOL_CALL"]
+
+
+UNRECOGNISED = "A beam 8 metres long carrying 10 kN per metre, Z = 450000 mm3, limit 165 MPa. Is it adequate?"
+
+
+@pytest.mark.parametrize(
+    "decision",
+    [
+        {"workflow": None, "params": {}},
+        {"workflow": "no_such_workflow", "params": {}},
+        {"workflow": "beam_bending_check", "params": "all of them"},  # not the contract
+    ],
+)
+async def test_an_unrecognised_goal_with_no_usable_router_pick_falls_back_to_the_lead(
+    runtime: Runtime, decision
+) -> None:
+    # No workflow recognises the goal and the router names none it can use: not an admission
+    # question, so the lead model plans, as before.
+    small = RouterStub(model_name="small", decision=decision)
+    engine = lead_engine(runtime, lead=Recorder(model_name="lead-a"), specialist=small, lead_router="model")
+    events = await collect(engine.start_run("wf3b", "lead", UNRECOGNISED))
     assert events[-1]["type"] == "DONE"
     assert events[-1]["payload"]["output"]["plan_route"] == "model"
     assert len(Recorder.calls["lead-a"]) == 1  # the lead planned
@@ -416,8 +445,12 @@ def test_workflow_library_rejects_a_script_that_cannot_make_a_valid_plan(tmp_pat
     library = WorkflowLibrary.load(BUILTIN_DIR, tmp_path)
     assert "my_hoop" in library.names() and "broken" not in library.names()
     assert len(library.names()) == 4
-    # recognised but a parameter is missing from the text: not a deterministic match
-    assert library.match("thin-walled vessel, hoop stress at 2 MPa?") is None
+    # recognised, but parameters are missing from the text: the admission gate abstains
+    from agentmesh_runtime.agents.admission import admit
+
+    goal = "thin-walled cylinder, hoop stress at 2 MPa?"
+    (candidate,) = [w for w in library.recognise(goal) if w.name == "thin_wall_hoop_stress"]
+    assert admit(candidate, goal, "script").code == "parameter_missing"
 
 
 def test_foundry_provider_uses_the_same_adapter_and_prices() -> None:

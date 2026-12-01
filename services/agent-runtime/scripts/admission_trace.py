@@ -1,21 +1,21 @@
-"""Trace the prepared-workflow admission path for a set of goals, offline.
+"""Trace prepared-workflow admission for a set of goals through the real lead graph, offline.
 
 Usage (from services/agent-runtime):
 
-    uv run python -m scripts.admission_trace --label before
+    uv run python -m scripts.admission_trace --label after
 
-For every case in the cases file (default: the Vector starter's routing_cases.json) it records
+Every case in docs/evals/admission/cases.json runs in each mode listed under its `expect`
+(`deterministic`, and `model` with a stub router that answers with the case's `router_reply`).
+Per case and mode it records the route taken, the workflow and parameters used, who wrote the
+report, the model calls (router vs any other role), whether anything was executed, the
+admission decisions when the runtime makes them (script route, then router), and expected vs
+actual admission. "Eligible" in the trace means a prepared workflow made the plan.
 
-* the library view: for each workflow, which `match` patterns hit (with the text they hit),
-  every place each parameter pattern matches (not just the first one `extract` keeps), the
-  extracted parameters, and the deterministic `WorkflowLibrary.match` result;
-* the route actually taken by the lead graph's `route` node, run through the real `RunEngine`
-  with `LEAD_ROUTER=deterministic` and stub models: plan route, workflow, parameters, who wrote
-  the report, model calls and the first lines of the answer;
-* expected vs actual admission (`eligible` = a prepared workflow made the plan).
+The script only reads what a run emits, so the same script traces the runtime before the gate
+existed (a runtime without admission records simply has none) and after.
 
-No provider is configured and outbound sockets are refused for the whole process, so a run
-that tried to reach the network would fail rather than pass silently.
+No provider is configured, every model is a stub, and connections to anything but loopback are
+refused for the whole process. Exit status 0 only when every case gives the expected admission.
 
 Writes docs/evals/admission/<label>.json and <label>.md.
 """
@@ -32,7 +32,6 @@ os.environ.pop("DATABASE_URL", None)
 import argparse  # noqa: E402
 import asyncio  # noqa: E402
 import json  # noqa: E402
-import re  # noqa: E402
 import socket  # noqa: E402
 import subprocess  # noqa: E402
 from datetime import UTC, datetime  # noqa: E402
@@ -40,11 +39,10 @@ from pathlib import Path  # noqa: E402
 from typing import Any  # noqa: E402
 
 from agentmesh_bus import InMemoryBus  # noqa: E402
-from langchain_core.outputs import ChatResult  # noqa: E402
 from langgraph.checkpoint.memory import InMemorySaver  # noqa: E402
+from pydantic import Field  # noqa: E402
 
 from agentmesh_runtime.agents.registry import AgentDeps  # noqa: E402
-from agentmesh_runtime.agents.workflows import _NUMBER, Workflow, WorkflowLibrary  # noqa: E402
 from agentmesh_runtime.bootstrap import build_runtime  # noqa: E402
 from agentmesh_runtime.config import Settings  # noqa: E402
 from agentmesh_runtime.llm import StubChatModel  # noqa: E402
@@ -53,12 +51,9 @@ from agentmesh_runtime.runs.engine import RunEngine  # noqa: E402
 from agentmesh_runtime.runs.store import RunStore  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[3]
-DEFAULT_CASES = REPO / "docs" / "Vector_Hassan_Memon_Starter" / "routing_cases.json"
+DEFAULT_CASES = REPO / "docs" / "evals" / "admission" / "cases.json"
 OUT = REPO / "docs" / "evals" / "admission"
 PREPARED_ROUTES = {"script", "script-router"}
-
-
-# --------------------------------------------------------------------------- offline guard
 
 
 def _refuse_network() -> None:
@@ -78,59 +73,34 @@ def _refuse_network() -> None:
     socket.socket.connect_ex = guard(socket.socket.connect_ex)  # type: ignore[method-assign]
 
 
-class CountingStub(StubChatModel):
-    """The offline stub model, counting calls so the trace shows whether a model was used."""
+class Stub(StubChatModel):
+    """Every role's model: the offline stub, answering the router prompt with a fixed reply."""
 
-    calls: int = 0
+    router_reply: dict[str, Any] | None = None
+    prompts: list[str] = Field(default_factory=list)
 
-    async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs) -> ChatResult:
-        type(self).calls += 1
-        return self._generate(messages, stop, None, **kwargs)
-
-
-# --------------------------------------------------------------------------- library view
-
-
-def library_view(workflow: Workflow, goal: str) -> dict[str, Any]:
-    """What the deterministic matcher sees, including matches `extract` silently drops."""
-    match_patterns = []
-    for pattern in workflow.match:
-        hit = re.search(pattern, goal, flags=re.IGNORECASE)
-        match_patterns.append({"pattern": pattern, "hit": hit.group(0) if hit else None})
-    parameters = {}
-    for parameter in workflow.parameters:
-        occurrences = []
-        for pattern in parameter.patterns:
-            regex = pattern.replace("NUM", f"({_NUMBER})")
-            for m in re.finditer(regex, goal, flags=re.IGNORECASE):
-                occurrences.append({"pattern": pattern, "text": m.group(0), "value": float(m.group(1))})
-        parameters[parameter.name] = {
-            "extracted": parameter.extract(goal),
-            "occurrences": occurrences,
-        }
-    extracted = workflow.extract(goal)
-    return {
-        "recognises": workflow.recognises(goal),
-        "match_patterns": match_patterns,
-        "parameters": parameters,
-        "extract": extracted,
-    }
+    def _answer_for(self, system: str, user: str) -> str:  # type: ignore[override]
+        if "workflow router" in system:
+            self.prompts.append("router")
+            return json.dumps(self.router_reply or {"workflow": None, "params": {}})
+        self.prompts.append("other")
+        return StubChatModel._answer_for(system, user)
 
 
-# --------------------------------------------------------------------------- route view
+def load_cases(path: Path) -> list[dict[str, Any]]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    cases = data["cases"] if isinstance(data, dict) else data
+    for case in cases:  # a bare list (the supplied file) is deterministic-only
+        case.setdefault("expect", {"deterministic": {"admission": case["expected_admission"]}})
+    return cases
 
 
-def engine_for(runtime: Any, router: str) -> RunEngine:
-    settings: Settings = runtime.settings.model_copy(
-        update={
-            "demo_mode": False,
-            "lead_router": router,
-            "model_lead": "stub:lead",
-            "model_specialist": "stub:small",
-        }
+async def trace_case(runtime: Any, case: dict[str, Any], mode: str) -> dict[str, Any]:
+    settings = runtime.settings.model_copy(
+        update={"demo_mode": False, "lead_router": mode, "model_lead": "stub:m", "model_specialist": "stub:m"}
     )
     gateway = ModelGateway(settings, StubChatModel(), "stub")
-    stub = CountingStub(model_name="stub")
+    stub = Stub(model_name="m", router_reply=case.get("router_reply") if mode == "model" else None)
     for role in ("lead", "specialist", "router", "reporter"):
         gateway.role(role).chain[0].chat = stub
     deps = AgentDeps(
@@ -140,37 +110,56 @@ def engine_for(runtime: Any, router: str) -> RunEngine:
         knowledge=runtime.knowledge,
         models=gateway,
     )
-    return RunEngine(deps, InMemorySaver(), InMemoryBus(), RunStore())
-
-
-async def route_view(engine: RunEngine, run_id: str, goal: str) -> dict[str, Any]:
-    CountingStub.calls = 0
-    events = [e async for e in engine.start_run(run_id, "lead", goal)]
+    engine = RunEngine(deps, InMemorySaver(), InMemoryBus(), RunStore())
+    events = [e async for e in engine.start_run(f"adm-{case['id']}-{mode}", "lead", case["goal"])]
+    out = (events[-1].get("payload") or {}).get("output") or {}
     route_log = next(
         (
-            e.get("payload") or {}
+            (e.get("payload") or {}).get("message")
             for e in events
             if e["type"] == "LOG" and "plan route" in str((e.get("payload") or {}).get("message", ""))
         ),
-        {},
+        None,
     )
-    last = events[-1]
-    out = (last.get("payload") or {}).get("output") or {}
-    answer = str(out.get("answer") or "")
+    plan_route = out.get("plan_route")
+    expect = case["expect"][mode]
+    actual = "eligible" if plan_route in PREPARED_ROUTES else "abstain"
+    admissions = [
+        {k: d.get(k) for k in ("source", "workflow", "decision", "code", "detail")}
+        for d in out.get("admissions") or []
+    ]
+    final_code = admissions[-1]["code"] if admissions else None
+    router_calls = stub.prompts.count("router")
+    correct = actual == expect["admission"]
+    if "code" in expect and admissions:
+        correct = correct and final_code == expect["code"]
+    if mode == "model" and "router_called" in expect:
+        correct = correct and (router_calls > 0) is expect["router_called"]
+    workflow = out.get("workflow") or {}
     return {
-        "final_event": last["type"],
-        "route_log": route_log.get("message"),
-        "plan_route": out.get("plan_route", route_log.get("route")),
-        "workflow": out.get("workflow"),
-        "nodes": [e["node"] for e in events if e["type"] == "NODE_STARTED"],
+        "id": case["id"],
+        "origin": case.get("origin", "supplied"),
+        "mode": mode,
+        "goal": case["goal"],
+        "router_reply": case.get("router_reply") if mode == "model" else None,
+        "expected_admission": expect["admission"],
+        "expected_code": expect.get("code"),
+        "actual_admission": actual,
+        "actual_code": final_code,
+        "correct": correct,
+        "final_event": events[-1]["type"],
+        "plan_route": plan_route,
+        "route_log": route_log,
+        "workflow": workflow.get("name"),
+        "params": workflow.get("params"),
         "report_by": out.get("report_by"),
-        "model_calls_reported": out.get("model_calls"),
-        "stub_model_calls": CountingStub.calls,
-        "answer_head": answer.splitlines()[:4],
+        "router_calls": router_calls,
+        "other_model_calls": stub.prompts.count("other"),
+        "tool_calls": sum(1 for e in events if e["type"] == "TOOL_CALL"),
+        "nodes": [e["node"] for e in events if e["type"] == "NODE_STARTED"],
+        "admissions": admissions,
+        "answer_head": str(out.get("answer") or "").splitlines()[:4],
     }
-
-
-# --------------------------------------------------------------------------- main
 
 
 def git_head() -> str:
@@ -185,83 +174,58 @@ def git_head() -> str:
             text=True,
             check=True,
         ).stdout.strip()
-        return sha + (" (runtime modified)" if dirty else "")
+        return sha + (" + uncommitted runtime changes" if dirty else "")
     except Exception:  # noqa: BLE001
         return "unknown"
 
 
-async def run(cases: list[dict[str, Any]], router: str) -> list[dict[str, Any]]:
+async def run(cases: list[dict[str, Any]]) -> list[dict[str, Any]]:
     runtime = await build_runtime(
         Settings(demo_mode=True, bus_url="memory://", database_url=None, _env_file=None), offline=True
     )
     try:
-        engine = engine_for(runtime, router)
-        # The same library object the route node uses (AgentDeps loads it in __post_init__).
-        library: WorkflowLibrary = engine.deps.workflows
-        rows = []
-        for case in cases:
-            goal = case["goal"]
-            hit = library.match(goal)
-            route = await route_view(engine, f"admission-{case['id']}", goal)
-            actual = "eligible" if route["plan_route"] in PREPARED_ROUTES else "abstain"
-            rows.append(
-                {
-                    "id": case["id"],
-                    "goal": goal,
-                    "expected_admission": case.get("expected_admission"),
-                    "actual_admission": actual,
-                    "correct": actual == case.get("expected_admission"),
-                    "matched": hit is not None,
-                    "matched_workflow": hit[0].name if hit else None,
-                    "extracted_params": hit[1] if hit else None,
-                    "route": route,
-                    "library": {w: library_view(library.get(w), goal) for w in library.names()},
-                }
-            )
-        return rows
+        return [await trace_case(runtime, case, mode) for case in cases for mode in case["expect"]]
     finally:
         await runtime.close()
 
 
-def markdown(label: str, meta: dict[str, Any], rows: list[dict[str, Any]]) -> str:
+def markdown(meta: dict[str, Any], rows: list[dict[str, Any]]) -> str:
     lines = [
-        f"# Admission trace: {label}",
+        f"# Admission trace: {meta['label']}",
         "",
         f"- commit: `{meta['commit']}`",
-        f"- router mode: `{meta['router']}`; offline (stub models, sockets refused)",
+        "- offline: stub models for every role, no provider configured, non-loopback sockets refused",
         f"- cases: `{meta['cases']}`",
-        f"- correct: {meta['correct']}/{meta['total']}",
+        f"- correct: **{meta['correct']}/{meta['total']}** case-mode runs",
         "",
-        "| case | expected | actual | ok | route | workflow | extracted parameters | report by "
-        "| model calls |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| case | origin | mode | expected | actual | ok | route | final code | params | report by "
+        "| router calls | other model calls | tool calls |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for r in rows:
-        params = ", ".join(f"{k}={v:g}" for k, v in (r["extracted_params"] or {}).items()) or "-"
-        wf = (r["route"]["workflow"] or {}).get("name") or "-"
+        params = ", ".join(f"{k}={v:g}" for k, v in (r["params"] or {}).items()) or "-"
+        expected = r["expected_admission"] + (f" ({r['expected_code']})" if r["expected_code"] else "")
+        ok = "yes" if r["correct"] else "**NO**"
         lines.append(
-            f"| {r['id']} | {r['expected_admission']} | {r['actual_admission']} | "
-            f"{'yes' if r['correct'] else '**NO**'} | {r['route']['plan_route']} | {wf} | {params} | "
-            f"{r['route']['report_by'] or '-'} | {r['route']['stub_model_calls']} |"
+            f"| {r['id']} | {r['origin']} | {r['mode']} | {expected} | {r['actual_admission']} | "
+            f"{ok} | {r['plan_route']} | {r['actual_code'] or '-'} | {params} | "
+            f"{r['report_by'] or '-'} | {r['router_calls']} | {r['other_model_calls']} | {r['tool_calls']} |"
         )
     lines += ["", "## Per case", ""]
     for r in rows:
-        lines.append(f"### {r['id']}  ({r['expected_admission']} expected, {r['actual_admission']} actual)")
-        lines.append("")
-        lines.append(f"> {r['goal']}")
-        lines.append("")
-        lines.append(f"- route log: `{r['route']['route_log']}`")
-        for name, view in r["library"].items():
-            if not view["recognises"] and not any(p["occurrences"] for p in view["parameters"].values()):
-                continue
-            hits = ", ".join(f"`{m['pattern']}`→{m['hit']!r}" for m in view["match_patterns"])
-            lines.append(f"- `{name}` recognises={view['recognises']} ({hits})")
-            for pname, p in view["parameters"].items():
-                occ = "; ".join(f"{o['text']!r}" for o in p["occurrences"]) or "none"
-                flag = "  ⚠ several matches, first kept" if len(p["occurrences"]) > 1 else ""
-                lines.append(f"  - {pname}: extracted={p['extracted']} from [{occ}]{flag}")
-        if r["route"]["answer_head"]:
-            lines.append("- answer: " + " / ".join(r["route"]["answer_head"]))
+        lines += [
+            f"### {r['id']} ({r['mode']})",
+            "",
+            f"> {r['goal']}",
+            "",
+        ]
+        if r["router_reply"] is not None:
+            lines.append(f"- router reply (stub): `{json.dumps(r['router_reply'])}`")
+        lines.append(f"- route log: `{r['route_log']}`")
+        for d in r["admissions"]:
+            lines.append(f"- admission [{d['source']}] **{d['decision']} / {d['code']}**: {d['detail']}")
+        if r["answer_head"]:
+            lines.append("- answer: " + " / ".join(r["answer_head"]))
         lines.append("")
     return "\n".join(lines)
 
@@ -270,33 +234,34 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--label", default="before")
+    parser.add_argument("--label", default="after")
     parser.add_argument("--cases", default=str(DEFAULT_CASES))
-    parser.add_argument("--router", choices=["deterministic", "off"], default="deterministic")
+    parser.add_argument("--out-dir", default=str(OUT))
     args = parser.parse_args()
     _refuse_network()
-    cases = json.loads(Path(args.cases).read_text(encoding="utf-8"))
-    rows = asyncio.run(run(cases, args.router))
+    cases = load_cases(Path(args.cases))
+    rows = asyncio.run(run(cases))
     meta = {
         "label": args.label,
         "commit": git_head(),
-        "router": args.router,
-        "cases": os.path.relpath(args.cases, REPO).replace("\\", "/"),
+        "cases": Path(os.path.relpath(args.cases, REPO)).as_posix(),
         "generated": datetime.now(UTC).isoformat(timespec="seconds"),
         "correct": sum(r["correct"] for r in rows),
         "total": len(rows),
     }
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / f"{args.label}.json").write_text(
-        json.dumps({"meta": meta, "cases": rows}, indent=2), encoding="utf-8"
+    out = Path(args.out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / f"{args.label}.json").write_text(
+        json.dumps({"meta": meta, "runs": rows}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
-    (OUT / f"{args.label}.md").write_text(markdown(args.label, meta, rows), encoding="utf-8")
+    (out / f"{args.label}.md").write_text(markdown(meta, rows) + "\n", encoding="utf-8")
     for r in rows:
         print(
-            f"{r['id']:<18} expected={r['expected_admission']:<9} actual={r['actual_admission']:<9} "
-            f"{'ok' if r['correct'] else 'WRONG'}  route={r['route']['plan_route']}"
+            f"{r['id']:<42} {r['mode']:<13} expected={r['expected_admission']:<9} "
+            f"actual={r['actual_admission']:<9} {'ok   ' if r['correct'] else 'WRONG'} "
+            f"route={r['plan_route']:<13} code={r['actual_code'] or '-'}"
         )
-    print(f"{meta['correct']}/{meta['total']} correct -> {OUT / (args.label + '.json')}")
+    print(f"{meta['correct']}/{meta['total']} correct -> {out / (args.label + '.json')}")
     return 0 if meta["correct"] == meta["total"] else 1
 
 

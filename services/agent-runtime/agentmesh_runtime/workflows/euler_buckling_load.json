@@ -13,6 +13,13 @@
       "unit": "MPa",
       "patterns": [
         "\\bE\\s*=\\s*NUM\\s*MPa"
+      ],
+      "unit_aliases": [
+        "MPa"
+      ],
+      "labels": [
+        "\\bE\\b",
+        "modulus"
       ]
     },
     {
@@ -21,6 +28,14 @@
       "unit": "mm^4",
       "patterns": [
         "\\bI\\s*=\\s*NUM\\s*mm\\^?4"
+      ],
+      "unit_aliases": [
+        "mm\\^?4",
+        "mm⁴"
+      ],
+      "labels": [
+        "\\bI\\b",
+        "second moment"
       ]
     },
     {
@@ -29,6 +44,13 @@
       "unit": "mm",
       "patterns": [
         "length(?: of| is|:| =)?\\s*NUM\\s*mm"
+      ],
+      "unit_aliases": [
+        "mm"
+      ],
+      "labels": [
+        "length",
+        "\\bL\\b"
       ]
     }
   ],
@@ -52,5 +74,63 @@
   ],
   "report": [
     "Euler buckling load: {pcr_n}, that is {pcr_kn}."
-  ]
+  ],
+  "admission": {
+    "requires": [
+      {
+        "id": "pinned",
+        "pattern": "pinned"
+      }
+    ],
+    "conflicts": [
+      {
+        "id": "fixed_end",
+        "pattern": "\\bfixed\\b|built[ -]?in|clamped|encastr"
+      },
+      {
+        "id": "free_end",
+        "pattern": "free end|cantilever|flagpole"
+      },
+      {
+        "id": "eccentric",
+        "pattern": "eccentric"
+      },
+      {
+        "id": "imperfection",
+        "pattern": "imperfect|initial (?:bow|crookedness)"
+      }
+    ],
+    "provides": [
+      {
+        "id": "buckling_load",
+        "pattern": "buckling load"
+      },
+      {
+        "id": "critical_load",
+        "pattern": "critical (?:buckling )?load"
+      },
+      {
+        "id": "euler_load",
+        "pattern": "euler load"
+      }
+    ],
+    "other_outputs": [
+      {
+        "id": "buckling_stress",
+        "pattern": "buckling stress|critical stress"
+      },
+      {
+        "id": "slenderness",
+        "pattern": "slenderness"
+      },
+      {
+        "id": "effective_length",
+        "pattern": "effective length factor"
+      },
+      {
+        "id": "deflection",
+        "pattern": "deflect"
+      }
+    ]
+  }
 }

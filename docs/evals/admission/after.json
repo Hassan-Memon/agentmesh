@@ -1,0 +1,957 @@
+{
+  "meta": {
+    "label": "after",
+    "commit": "70c725b2142290ef77c9f9fbffbf9d2ec7f270f4 + uncommitted runtime changes",
+    "cases": "docs/evals/admission/cases.json",
+    "generated": "2026-12-01T10:22:13+00:00",
+    "correct": 20,
+    "total": 20
+  },
+  "runs": [
+    {
+      "id": "supported",
+      "origin": "supplied",
+      "mode": "deterministic",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "router_reply": null,
+      "expected_admission": "eligible",
+      "expected_code": "eligible",
+      "actual_admission": "eligible",
+      "actual_code": "eligible",
+      "correct": true,
+      "final_event": "DONE",
+      "plan_route": "script",
+      "route_log": "plan route: script (admitted: every check found positive evidence in the goal text)",
+      "workflow": "beam_bending_check",
+      "params": {
+        "span_m": 4.0,
+        "load_kn_m": 6.0,
+        "section_modulus_mm3": 500000.0,
+        "allowable_mpa": 200.0
+      },
+      "report_by": "template",
+      "router_calls": 0,
+      "other_model_calls": 0,
+      "tool_calls": 3,
+      "nodes": [
+        "route",
+        "delegate",
+        "delegate",
+        "delegate",
+        "verify",
+        "synthesize"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "beam_bending_check",
+          "decision": "eligible",
+          "code": "eligible",
+          "detail": "every check found positive evidence in the goal text"
+        }
+      ],
+      "answer_head": [
+        "Maximum bending moment: 12 kN*m [moment_knm rev 1].",
+        "Bending stress: 24 MPa [stress_mpa rev 2].",
+        "Utilization: 0.12 - [utilization rev 3].",
+        "The beam passes in bending."
+      ]
+    },
+    {
+      "id": "supported",
+      "origin": "supplied",
+      "mode": "model",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "router_reply": null,
+      "expected_admission": "eligible",
+      "expected_code": "eligible",
+      "actual_admission": "eligible",
+      "actual_code": "eligible",
+      "correct": true,
+      "final_event": "DONE",
+      "plan_route": "script",
+      "route_log": "plan route: script (admitted: every check found positive evidence in the goal text)",
+      "workflow": "beam_bending_check",
+      "params": {
+        "span_m": 4.0,
+        "load_kn_m": 6.0,
+        "section_modulus_mm3": 500000.0,
+        "allowable_mpa": 200.0
+      },
+      "report_by": "template",
+      "router_calls": 0,
+      "other_model_calls": 0,
+      "tool_calls": 3,
+      "nodes": [
+        "route",
+        "delegate",
+        "delegate",
+        "delegate",
+        "verify",
+        "synthesize"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "beam_bending_check",
+          "decision": "eligible",
+          "code": "eligible",
+          "detail": "every check found positive evidence in the goal text"
+        }
+      ],
+      "answer_head": [
+        "Maximum bending moment: 12 kN*m [moment_knm rev 1].",
+        "Bending stress: 24 MPa [stress_mpa rev 2].",
+        "Utilization: 0.12 - [utilization rev 3].",
+        "The beam passes in bending."
+      ]
+    },
+    {
+      "id": "changed-values",
+      "origin": "supplied",
+      "mode": "deterministic",
+      "goal": "Simply supported beam, span 5 m, uniform load 8 kN/m, section modulus 400000 mm3, allowable stress 250 MPa. Calculate bending stress.",
+      "router_reply": null,
+      "expected_admission": "eligible",
+      "expected_code": "eligible",
+      "actual_admission": "eligible",
+      "actual_code": "eligible",
+      "correct": true,
+      "final_event": "DONE",
+      "plan_route": "script",
+      "route_log": "plan route: script (admitted: every check found positive evidence in the goal text)",
+      "workflow": "beam_bending_check",
+      "params": {
+        "span_m": 5.0,
+        "load_kn_m": 8.0,
+        "section_modulus_mm3": 400000.0,
+        "allowable_mpa": 250.0
+      },
+      "report_by": "template",
+      "router_calls": 0,
+      "other_model_calls": 0,
+      "tool_calls": 3,
+      "nodes": [
+        "route",
+        "delegate",
+        "delegate",
+        "delegate",
+        "verify",
+        "synthesize"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "beam_bending_check",
+          "decision": "eligible",
+          "code": "eligible",
+          "detail": "every check found positive evidence in the goal text"
+        }
+      ],
+      "answer_head": [
+        "Maximum bending moment: 25 kN*m [moment_knm rev 1].",
+        "Bending stress: 62.5 MPa [stress_mpa rev 2].",
+        "Utilization: 0.25 - [utilization rev 3].",
+        "The beam passes in bending."
+      ]
+    },
+    {
+      "id": "negated-support",
+      "origin": "supplied",
+      "mode": "deterministic",
+      "goal": "Do not use the simply supported beam approximation. Actual beam is a cantilever, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "router_reply": null,
+      "expected_admission": "abstain",
+      "expected_code": "condition_conflict",
+      "actual_admission": "abstain",
+      "actual_code": "condition_conflict",
+      "correct": true,
+      "final_event": "DONE",
+      "plan_route": "abstain",
+      "route_log": "plan route: abstain (abstain condition_conflict: the goal states a condition this workflow does not cover: cantilever ('cantilever'))",
+      "workflow": null,
+      "params": null,
+      "report_by": "admission",
+      "router_calls": 0,
+      "other_model_calls": 0,
+      "tool_calls": 0,
+      "nodes": [
+        "route",
+        "abstain"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "beam_bending_check",
+          "decision": "abstain",
+          "code": "condition_conflict",
+          "detail": "the goal states a condition this workflow does not cover: cantilever ('cantilever')"
+        }
+      ],
+      "answer_head": [
+        "Not computed with the prepared workflow beam_bending_check: the goal states a condition this workflow does not cover: cantilever ('cantilever') [condition_conflict].",
+        "That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress.",
+        "A different support, load or result needs a separately planned calculation.",
+        "The prepared workflow was not executed and no report was templated from it."
+      ]
+    },
+    {
+      "id": "negated-support",
+      "origin": "supplied",
+      "mode": "model",
+      "goal": "Do not use the simply supported beam approximation. Actual beam is a cantilever, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "router_reply": {
+        "workflow": "beam_bending_check",
+        "params": {
+          "span_m": 4,
+          "load_kn_m": 6,
+          "section_modulus_mm3": 500000,
+          "allowable_mpa": 200
+        }
+      },
+      "expected_admission": "abstain",
+      "expected_code": "condition_conflict",
+      "actual_admission": "abstain",
+      "actual_code": "condition_conflict",
+      "correct": true,
+      "final_event": "DONE",
+      "plan_route": "abstain",
+      "route_log": "plan route: abstain (abstain condition_conflict: the goal states a condition this workflow does not cover: cantilever ('cantilever'))",
+      "workflow": null,
+      "params": null,
+      "report_by": "admission",
+      "router_calls": 0,
+      "other_model_calls": 0,
+      "tool_calls": 0,
+      "nodes": [
+        "route",
+        "abstain"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "beam_bending_check",
+          "decision": "abstain",
+          "code": "condition_conflict",
+          "detail": "the goal states a condition this workflow does not cover: cantilever ('cantilever')"
+        }
+      ],
+      "answer_head": [
+        "Not computed with the prepared workflow beam_bending_check: the goal states a condition this workflow does not cover: cantilever ('cantilever') [condition_conflict].",
+        "That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress.",
+        "A different support, load or result needs a separately planned calculation.",
+        "The prepared workflow was not executed and no report was templated from it."
+      ]
+    },
+    {
+      "id": "two-spans",
+      "origin": "supplied",
+      "mode": "deterministic",
+      "goal": "Simply supported beam, span 4 m or span 6 m (not yet confirmed), uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "router_reply": null,
+      "expected_admission": "abstain",
+      "expected_code": "parameter_ambiguous",
+      "actual_admission": "abstain",
+      "actual_code": "parameter_ambiguous",
+      "correct": true,
+      "final_event": "DONE",
+      "plan_route": "abstain",
+      "route_log": "plan route: abstain (abstain parameter_ambiguous: span_m: 2 distinct values in the text (4, 6))",
+      "workflow": null,
+      "params": null,
+      "report_by": "admission",
+      "router_calls": 0,
+      "other_model_calls": 0,
+      "tool_calls": 0,
+      "nodes": [
+        "route",
+        "abstain"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "beam_bending_check",
+          "decision": "abstain",
+          "code": "parameter_ambiguous",
+          "detail": "span_m: 2 distinct values in the text (4, 6)"
+        }
+      ],
+      "answer_head": [
+        "Not computed with the prepared workflow beam_bending_check: span_m: 2 distinct values in the text (4, 6) [parameter_ambiguous].",
+        "That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress.",
+        "To run it, state one confirmed value per parameter, in the parameter's unit.",
+        "The prepared workflow was not executed and no report was templated from it."
+      ]
+    },
+    {
+      "id": "two-spans",
+      "origin": "supplied",
+      "mode": "model",
+      "goal": "Simply supported beam, span 4 m or span 6 m (not yet confirmed), uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "router_reply": {
+        "workflow": "beam_bending_check",
+        "params": {
+          "span_m": 4,
+          "load_kn_m": 6,
+          "section_modulus_mm3": 500000,
+          "allowable_mpa": 200
+        }
+      },
+      "expected_admission": "abstain",
+      "expected_code": "parameter_ambiguous",
+      "actual_admission": "abstain",
+      "actual_code": "parameter_ambiguous",
+      "correct": true,
+      "final_event": "DONE",
+      "plan_route": "abstain",
+      "route_log": "plan route: abstain (abstain parameter_ambiguous: span_m: 2 distinct values in the text (4, 6))",
+      "workflow": null,
+      "params": null,
+      "report_by": "admission",
+      "router_calls": 0,
+      "other_model_calls": 0,
+      "tool_calls": 0,
+      "nodes": [
+        "route",
+        "abstain"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "beam_bending_check",
+          "decision": "abstain",
+          "code": "parameter_ambiguous",
+          "detail": "span_m: 2 distinct values in the text (4, 6)"
+        }
+      ],
+      "answer_head": [
+        "Not computed with the prepared workflow beam_bending_check: span_m: 2 distinct values in the text (4, 6) [parameter_ambiguous].",
+        "That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress.",
+        "To run it, state one confirmed value per parameter, in the parameter's unit.",
+        "The prepared workflow was not executed and no report was templated from it."
+      ]
+    },
+    {
+      "id": "different-task",
+      "origin": "supplied",
+      "mode": "deterministic",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate deflection only.",
+      "router_reply": null,
+      "expected_admission": "abstain",
+      "expected_code": "request_out_of_scope",
+      "actual_admission": "abstain",
+      "actual_code": "request_out_of_scope",
+      "correct": true,
+      "final_event": "DONE",
+      "plan_route": "abstain",
+      "route_log": "plan route: abstain (abstain request_out_of_scope: the goal asks for a result this workflow does not compute: deflection ('deflect'))",
+      "workflow": null,
+      "params": null,
+      "report_by": "admission",
+      "router_calls": 0,
+      "other_model_calls": 0,
+      "tool_calls": 0,
+      "nodes": [
+        "route",
+        "abstain"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "beam_bending_check",
+          "decision": "abstain",
+          "code": "request_out_of_scope",
+          "detail": "the goal asks for a result this workflow does not compute: deflection ('deflect')"
+        }
+      ],
+      "answer_head": [
+        "Not computed with the prepared workflow beam_bending_check: the goal asks for a result this workflow does not compute: deflection ('deflect') [request_out_of_scope].",
+        "That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress.",
+        "A different support, load or result needs a separately planned calculation.",
+        "The prepared workflow was not executed and no report was templated from it."
+      ]
+    },
+    {
+      "id": "different-task",
+      "origin": "supplied",
+      "mode": "model",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate deflection only.",
+      "router_reply": {
+        "workflow": "beam_bending_check",
+        "params": {
+          "span_m": 4,
+          "load_kn_m": 6,
+          "section_modulus_mm3": 500000,
+          "allowable_mpa": 200
+        }
+      },
+      "expected_admission": "abstain",
+      "expected_code": "request_out_of_scope",
+      "actual_admission": "abstain",
+      "actual_code": "request_out_of_scope",
+      "correct": true,
+      "final_event": "DONE",
+      "plan_route": "abstain",
+      "route_log": "plan route: abstain (abstain request_out_of_scope: the goal asks for a result this workflow does not compute: deflection ('deflect'))",
+      "workflow": null,
+      "params": null,
+      "report_by": "admission",
+      "router_calls": 0,
+      "other_model_calls": 0,
+      "tool_calls": 0,
+      "nodes": [
+        "route",
+        "abstain"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "beam_bending_check",
+          "decision": "abstain",
+          "code": "request_out_of_scope",
+          "detail": "the goal asks for a result this workflow does not compute: deflection ('deflect')"
+        }
+      ],
+      "answer_head": [
+        "Not computed with the prepared workflow beam_bending_check: the goal asks for a result this workflow does not compute: deflection ('deflect') [request_out_of_scope].",
+        "That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress.",
+        "A different support, load or result needs a separately planned calculation.",
+        "The prepared workflow was not executed and no report was templated from it."
+      ]
+    },
+    {
+      "id": "missing-parameter",
+      "origin": "supplied",
+      "mode": "deterministic",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m. Calculate bending stress.",
+      "router_reply": null,
+      "expected_admission": "abstain",
+      "expected_code": "parameter_missing",
+      "actual_admission": "abstain",
+      "actual_code": "parameter_missing",
+      "correct": true,
+      "final_event": "DONE",
+      "plan_route": "abstain",
+      "route_log": "plan route: abstain (abstain parameter_missing: section_modulus_mm3: no value read from the text (elastic section modulus [mm^3]); allowable_mpa: no value read from the text (allowable bending stress [MPa]))",
+      "workflow": null,
+      "params": null,
+      "report_by": "admission",
+      "router_calls": 0,
+      "other_model_calls": 0,
+      "tool_calls": 0,
+      "nodes": [
+        "route",
+        "abstain"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "beam_bending_check",
+          "decision": "abstain",
+          "code": "parameter_missing",
+          "detail": "section_modulus_mm3: no value read from the text (elastic section modulus [mm^3]); allowable_mpa: no value read from the text (allowable bending stress [MPa])"
+        }
+      ],
+      "answer_head": [
+        "Not computed with the prepared workflow beam_bending_check: section_modulus_mm3: no value read from the text (elastic section modulus [mm^3]); allowable_mpa: no value read from the text (allowable bending stress [MPa]) [parameter_missing].",
+        "That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress.",
+        "To run it, state: elastic section modulus [mm^3]; allowable bending stress [MPa].",
+        "The prepared workflow was not executed and no report was templated from it."
+      ]
+    },
+    {
+      "id": "missing-parameter",
+      "origin": "supplied",
+      "mode": "model",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m. Calculate bending stress.",
+      "router_reply": {
+        "workflow": "beam_bending_check",
+        "params": {
+          "span_m": 4,
+          "load_kn_m": 6,
+          "section_modulus_mm3": 500000,
+          "allowable_mpa": 200
+        }
+      },
+      "expected_admission": "abstain",
+      "expected_code": "parameter_ungrounded",
+      "actual_admission": "abstain",
+      "actual_code": "parameter_ungrounded",
+      "correct": true,
+      "final_event": "DONE",
+      "plan_route": "abstain",
+      "route_log": "plan route: abstain (abstain parameter_ungrounded: section_modulus_mm3: router value 500000: no number in mm^3 in the text; allowable_mpa: router value 200: no number in MPa in the text)",
+      "workflow": null,
+      "params": null,
+      "report_by": "admission",
+      "router_calls": 1,
+      "other_model_calls": 0,
+      "tool_calls": 0,
+      "nodes": [
+        "route",
+        "abstain"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "beam_bending_check",
+          "decision": "abstain",
+          "code": "parameter_missing",
+          "detail": "section_modulus_mm3: no value read from the text (elastic section modulus [mm^3]); allowable_mpa: no value read from the text (allowable bending stress [MPa])"
+        },
+        {
+          "source": "script-router",
+          "workflow": "beam_bending_check",
+          "decision": "abstain",
+          "code": "parameter_ungrounded",
+          "detail": "section_modulus_mm3: router value 500000: no number in mm^3 in the text; allowable_mpa: router value 200: no number in MPa in the text"
+        }
+      ],
+      "answer_head": [
+        "Not computed with the prepared workflow beam_bending_check: section_modulus_mm3: router value 500000: no number in mm^3 in the text; allowable_mpa: router value 200: no number in MPa in the text [parameter_ungrounded].",
+        "That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress.",
+        "To run it, state one confirmed value per parameter, in the parameter's unit.",
+        "The prepared workflow was not executed and no report was templated from it."
+      ]
+    },
+    {
+      "id": "healthy-paraphrase",
+      "origin": "added",
+      "mode": "deterministic",
+      "goal": "Check this beam for bending: it is simply supported with a span of 5 m and carries a uniform load of 8 kN/m. Section modulus is 400000 mm3; allowable bending stress is 250 MPa. Is it adequate?",
+      "router_reply": null,
+      "expected_admission": "eligible",
+      "expected_code": "eligible",
+      "actual_admission": "eligible",
+      "actual_code": "eligible",
+      "correct": true,
+      "final_event": "DONE",
+      "plan_route": "script",
+      "route_log": "plan route: script (admitted: every check found positive evidence in the goal text)",
+      "workflow": "beam_bending_check",
+      "params": {
+        "span_m": 5.0,
+        "load_kn_m": 8.0,
+        "section_modulus_mm3": 400000.0,
+        "allowable_mpa": 250.0
+      },
+      "report_by": "template",
+      "router_calls": 0,
+      "other_model_calls": 0,
+      "tool_calls": 3,
+      "nodes": [
+        "route",
+        "delegate",
+        "delegate",
+        "delegate",
+        "verify",
+        "synthesize"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "beam_bending_check",
+          "decision": "eligible",
+          "code": "eligible",
+          "detail": "every check found positive evidence in the goal text"
+        }
+      ],
+      "answer_head": [
+        "Maximum bending moment: 25 kN*m [moment_knm rev 1].",
+        "Bending stress: 62.5 MPa [stress_mpa rev 2].",
+        "Utilization: 0.25 - [utilization rev 3].",
+        "The beam passes in bending."
+      ]
+    },
+    {
+      "id": "fixed-both-ends",
+      "origin": "added",
+      "mode": "deterministic",
+      "goal": "Beam fixed at both ends rather than simply supported, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "router_reply": null,
+      "expected_admission": "abstain",
+      "expected_code": "condition_conflict",
+      "actual_admission": "abstain",
+      "actual_code": "condition_conflict",
+      "correct": true,
+      "final_event": "DONE",
+      "plan_route": "abstain",
+      "route_log": "plan route: abstain (abstain condition_conflict: the goal states a condition this workflow does not cover: fixed_end ('fixed'))",
+      "workflow": null,
+      "params": null,
+      "report_by": "admission",
+      "router_calls": 0,
+      "other_model_calls": 0,
+      "tool_calls": 0,
+      "nodes": [
+        "route",
+        "abstain"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "beam_bending_check",
+          "decision": "abstain",
+          "code": "condition_conflict",
+          "detail": "the goal states a condition this workflow does not cover: fixed_end ('fixed')"
+        }
+      ],
+      "answer_head": [
+        "Not computed with the prepared workflow beam_bending_check: the goal states a condition this workflow does not cover: fixed_end ('fixed') [condition_conflict].",
+        "That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress.",
+        "A different support, load or result needs a separately planned calculation.",
+        "The prepared workflow was not executed and no report was templated from it."
+      ]
+    },
+    {
+      "id": "point-load-midspan",
+      "origin": "added",
+      "mode": "deterministic",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m plus a 20 kN point load at midspan, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "router_reply": null,
+      "expected_admission": "abstain",
+      "expected_code": "condition_conflict",
+      "actual_admission": "abstain",
+      "actual_code": "condition_conflict",
+      "correct": true,
+      "final_event": "DONE",
+      "plan_route": "abstain",
+      "route_log": "plan route: abstain (abstain condition_conflict: the goal states a condition this workflow does not cover: point_load ('point load'))",
+      "workflow": null,
+      "params": null,
+      "report_by": "admission",
+      "router_calls": 0,
+      "other_model_calls": 0,
+      "tool_calls": 0,
+      "nodes": [
+        "route",
+        "abstain"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "beam_bending_check",
+          "decision": "abstain",
+          "code": "condition_conflict",
+          "detail": "the goal states a condition this workflow does not cover: point_load ('point load')"
+        }
+      ],
+      "answer_head": [
+        "Not computed with the prepared workflow beam_bending_check: the goal states a condition this workflow does not cover: point_load ('point load') [condition_conflict].",
+        "That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress.",
+        "A different support, load or result needs a separately planned calculation.",
+        "The prepared workflow was not executed and no report was templated from it."
+      ]
+    },
+    {
+      "id": "router-paraphrase-grounded",
+      "origin": "added",
+      "mode": "deterministic",
+      "goal": "Beam, simply supported, 8 metres long, carrying 10 kN per metre. Z = 450000 mm3 and the bending limit is 165 MPa. Is it adequate?",
+      "router_reply": null,
+      "expected_admission": "abstain",
+      "expected_code": "parameter_missing",
+      "actual_admission": "abstain",
+      "actual_code": "parameter_missing",
+      "correct": true,
+      "final_event": "DONE",
+      "plan_route": "abstain",
+      "route_log": "plan route: abstain (abstain parameter_missing: span_m: no value read from the text (span of the beam [m]); load_kn_m: no value read from the text (uniformly distributed load [kN/m]); section_modulus_mm3: no value read from the text (elastic section modulus [mm^3]); allowable_mpa: no value read from the text (allowable bending stress [MPa]))",
+      "workflow": null,
+      "params": null,
+      "report_by": "admission",
+      "router_calls": 0,
+      "other_model_calls": 0,
+      "tool_calls": 0,
+      "nodes": [
+        "route",
+        "abstain"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "beam_bending_check",
+          "decision": "abstain",
+          "code": "parameter_missing",
+          "detail": "span_m: no value read from the text (span of the beam [m]); load_kn_m: no value read from the text (uniformly distributed load [kN/m]); section_modulus_mm3: no value read from the text (elastic section modulus [mm^3]); allowable_mpa: no value read from the text (allowable bending stress [MPa])"
+        }
+      ],
+      "answer_head": [
+        "Not computed with the prepared workflow beam_bending_check: span_m: no value read from the text (span of the beam [m]); load_kn_m: no value read from the text (uniformly distributed load [kN/m]); section_modulus_mm3: no value read from the text (elastic section modulus [mm^3]); allowable_mpa: no value read from the text (allowable bending stress [MPa]) [parameter_missing].",
+        "That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress.",
+        "To run it, state: span of the beam [m]; uniformly distributed load [kN/m]; elastic section modulus [mm^3]; allowable bending stress [MPa].",
+        "The prepared workflow was not executed and no report was templated from it."
+      ]
+    },
+    {
+      "id": "router-paraphrase-grounded",
+      "origin": "added",
+      "mode": "model",
+      "goal": "Beam, simply supported, 8 metres long, carrying 10 kN per metre. Z = 450000 mm3 and the bending limit is 165 MPa. Is it adequate?",
+      "router_reply": {
+        "workflow": "beam_bending_check",
+        "params": {
+          "span_m": 8,
+          "load_kn_m": 10,
+          "section_modulus_mm3": 450000,
+          "allowable_mpa": 165
+        }
+      },
+      "expected_admission": "eligible",
+      "expected_code": "eligible",
+      "actual_admission": "eligible",
+      "actual_code": "eligible",
+      "correct": true,
+      "final_event": "DONE",
+      "plan_route": "script-router",
+      "route_log": "plan route: script-router (admitted: every check found positive evidence in the goal text)",
+      "workflow": "beam_bending_check",
+      "params": {
+        "span_m": 8.0,
+        "load_kn_m": 10.0,
+        "section_modulus_mm3": 450000.0,
+        "allowable_mpa": 165.0
+      },
+      "report_by": "template",
+      "router_calls": 1,
+      "other_model_calls": 0,
+      "tool_calls": 3,
+      "nodes": [
+        "route",
+        "delegate",
+        "delegate",
+        "delegate",
+        "verify",
+        "synthesize"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "beam_bending_check",
+          "decision": "abstain",
+          "code": "parameter_missing",
+          "detail": "span_m: no value read from the text (span of the beam [m]); load_kn_m: no value read from the text (uniformly distributed load [kN/m]); section_modulus_mm3: no value read from the text (elastic section modulus [mm^3]); allowable_mpa: no value read from the text (allowable bending stress [MPa])"
+        },
+        {
+          "source": "script-router",
+          "workflow": "beam_bending_check",
+          "decision": "eligible",
+          "code": "eligible",
+          "detail": "every check found positive evidence in the goal text"
+        }
+      ],
+      "answer_head": [
+        "Maximum bending moment: 80 kN*m [moment_knm rev 1].",
+        "Bending stress: 177.778 MPa [stress_mpa rev 2].",
+        "Utilization: 1.07744 - [utilization rev 3].",
+        "The beam FAILS in bending: the stress exceeds the allowable stress."
+      ]
+    },
+    {
+      "id": "router-value-not-in-text",
+      "origin": "added",
+      "mode": "model",
+      "goal": "Beam, simply supported, 8 metres long, carrying 10 kN per metre. Z = 450000 mm3 and the bending limit is 165 MPa. Is it adequate?",
+      "router_reply": {
+        "workflow": "beam_bending_check",
+        "params": {
+          "span_m": 9,
+          "load_kn_m": 10,
+          "section_modulus_mm3": 450000,
+          "allowable_mpa": 165
+        }
+      },
+      "expected_admission": "abstain",
+      "expected_code": "parameter_ungrounded",
+      "actual_admission": "abstain",
+      "actual_code": "parameter_ungrounded",
+      "correct": true,
+      "final_event": "DONE",
+      "plan_route": "abstain",
+      "route_log": "plan route: abstain (abstain parameter_ungrounded: span_m: router value 9 is not the number in m in the text ('8 metres'))",
+      "workflow": null,
+      "params": null,
+      "report_by": "admission",
+      "router_calls": 1,
+      "other_model_calls": 0,
+      "tool_calls": 0,
+      "nodes": [
+        "route",
+        "abstain"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "beam_bending_check",
+          "decision": "abstain",
+          "code": "parameter_missing",
+          "detail": "span_m: no value read from the text (span of the beam [m]); load_kn_m: no value read from the text (uniformly distributed load [kN/m]); section_modulus_mm3: no value read from the text (elastic section modulus [mm^3]); allowable_mpa: no value read from the text (allowable bending stress [MPa])"
+        },
+        {
+          "source": "script-router",
+          "workflow": "beam_bending_check",
+          "decision": "abstain",
+          "code": "parameter_ungrounded",
+          "detail": "span_m: router value 9 is not the number in m in the text ('8 metres')"
+        }
+      ],
+      "answer_head": [
+        "Not computed with the prepared workflow beam_bending_check: span_m: router value 9 is not the number in m in the text ('8 metres') [parameter_ungrounded].",
+        "That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress.",
+        "To run it, state one confirmed value per parameter, in the parameter's unit.",
+        "The prepared workflow was not executed and no report was templated from it."
+      ]
+    },
+    {
+      "id": "router-other-unit",
+      "origin": "added",
+      "mode": "model",
+      "goal": "Beam, simply supported, 8000 mm long, carrying 10 kN per metre. Z = 450000 mm3 and the bending limit is 165 MPa. Is it adequate?",
+      "router_reply": {
+        "workflow": "beam_bending_check",
+        "params": {
+          "span_m": 8,
+          "load_kn_m": 10,
+          "section_modulus_mm3": 450000,
+          "allowable_mpa": 165
+        }
+      },
+      "expected_admission": "abstain",
+      "expected_code": "parameter_ungrounded",
+      "actual_admission": "abstain",
+      "actual_code": "parameter_ungrounded",
+      "correct": true,
+      "final_event": "DONE",
+      "plan_route": "abstain",
+      "route_log": "plan route: abstain (abstain parameter_ungrounded: span_m: router value 8: no number in m in the text)",
+      "workflow": null,
+      "params": null,
+      "report_by": "admission",
+      "router_calls": 1,
+      "other_model_calls": 0,
+      "tool_calls": 0,
+      "nodes": [
+        "route",
+        "abstain"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "beam_bending_check",
+          "decision": "abstain",
+          "code": "parameter_missing",
+          "detail": "span_m: no value read from the text (span of the beam [m]); load_kn_m: no value read from the text (uniformly distributed load [kN/m]); section_modulus_mm3: no value read from the text (elastic section modulus [mm^3]); allowable_mpa: no value read from the text (allowable bending stress [MPa])"
+        },
+        {
+          "source": "script-router",
+          "workflow": "beam_bending_check",
+          "decision": "abstain",
+          "code": "parameter_ungrounded",
+          "detail": "span_m: router value 8: no number in m in the text"
+        }
+      ],
+      "answer_head": [
+        "Not computed with the prepared workflow beam_bending_check: span_m: router value 8: no number in m in the text [parameter_ungrounded].",
+        "That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress.",
+        "To run it, state one confirmed value per parameter, in the parameter's unit.",
+        "The prepared workflow was not executed and no report was templated from it."
+      ]
+    },
+    {
+      "id": "router-missing-plus-conflict",
+      "origin": "added",
+      "mode": "model",
+      "goal": "Not the simply supported beam case: it is a cantilever, 8 metres long, carrying 10 kN per metre. Z = 450000 mm3 and the bending limit is 165 MPa. Is it adequate?",
+      "router_reply": {
+        "workflow": "beam_bending_check",
+        "params": {
+          "span_m": 8,
+          "load_kn_m": 10,
+          "section_modulus_mm3": 450000,
+          "allowable_mpa": 165
+        }
+      },
+      "expected_admission": "abstain",
+      "expected_code": "condition_conflict",
+      "actual_admission": "abstain",
+      "actual_code": "condition_conflict",
+      "correct": true,
+      "final_event": "DONE",
+      "plan_route": "abstain",
+      "route_log": "plan route: abstain (abstain condition_conflict: the goal states a condition this workflow does not cover: cantilever ('cantilever'))",
+      "workflow": null,
+      "params": null,
+      "report_by": "admission",
+      "router_calls": 0,
+      "other_model_calls": 0,
+      "tool_calls": 0,
+      "nodes": [
+        "route",
+        "abstain"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "beam_bending_check",
+          "decision": "abstain",
+          "code": "condition_conflict",
+          "detail": "the goal states a condition this workflow does not cover: cantilever ('cantilever')"
+        }
+      ],
+      "answer_head": [
+        "Not computed with the prepared workflow beam_bending_check: the goal states a condition this workflow does not cover: cantilever ('cantilever') [condition_conflict].",
+        "That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress.",
+        "A different support, load or result needs a separately planned calculation.",
+        "The prepared workflow was not executed and no report was templated from it."
+      ]
+    },
+    {
+      "id": "router-picks-for-unrecognised-cantilever",
+      "origin": "added",
+      "mode": "model",
+      "goal": "Cantilever beam, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "router_reply": {
+        "workflow": "beam_bending_check",
+        "params": {
+          "span_m": 4,
+          "load_kn_m": 6,
+          "section_modulus_mm3": 500000,
+          "allowable_mpa": 200
+        }
+      },
+      "expected_admission": "abstain",
+      "expected_code": "condition_conflict",
+      "actual_admission": "abstain",
+      "actual_code": "condition_conflict",
+      "correct": true,
+      "final_event": "DONE",
+      "plan_route": "abstain",
+      "route_log": "plan route: abstain (abstain condition_conflict: the goal states a condition this workflow does not cover: cantilever ('Cantilever'))",
+      "workflow": null,
+      "params": null,
+      "report_by": "admission",
+      "router_calls": 1,
+      "other_model_calls": 0,
+      "tool_calls": 0,
+      "nodes": [
+        "route",
+        "abstain"
+      ],
+      "admissions": [
+        {
+          "source": "script-router",
+          "workflow": "beam_bending_check",
+          "decision": "abstain",
+          "code": "condition_conflict",
+          "detail": "the goal states a condition this workflow does not cover: cantilever ('Cantilever')"
+        }
+      ],
+      "answer_head": [
+        "Not computed with the prepared workflow beam_bending_check: the goal states a condition this workflow does not cover: cantilever ('Cantilever') [condition_conflict].",
+        "That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress.",
+        "A different support, load or result needs a separately planned calculation.",
+        "The prepared workflow was not executed and no report was templated from it."
+      ]
+    }
+  ]
+}

@@ -6,13 +6,17 @@ same typed `Plan` format the lead model produces, and optionally a report templa
 
 The lead agent's `route` step decides, cheapest first, who makes the plan:
 
-1. **script** (free). The goal matches a workflow's patterns and every parameter can be read
-   from the text with the workflow's own regular expressions. No model is called.
-2. **script-router** (one call to a small model). No deterministic match, so the `router` role,
-   a cheap "filter" model, is shown the catalog and either names a workflow and extracts its
-   parameters, or says none applies. Its answer is validated: unknown workflow, missing or
-   non-numeric parameter -> treated as "none applies".
-3. **model** (one call to the lead model). The frontier model plans from scratch.
+1. **script** (free). The goal is recognised by a workflow's `match` patterns and the
+   admission gate (agents/admission.py, ADR-0012) reads every parameter from the text with
+   the workflow's own regular expressions. No model is called.
+2. **script-router** (one call to a small model). No workflow recognises the goal, or one does
+   and the gate's only objection is a parameter it could not read: the `router` role, a cheap
+   "filter" model, names a workflow and proposes parameter values, which pass the same gate.
+3. **model** (one call to the lead model). Nothing recognises the goal and the router (if on)
+   picks nothing: the frontier model plans from scratch.
+
+A candidate the gate does not admit is not executed, not template-reported and not passed to
+the lead model: the run ends with the gate's reason (`abstain`).
 
 Whatever the route, the result is the same `Plan`, executed, verified and traced the same way,
 and the route taken is recorded on the run. A workflow never runs unreviewed code: its tasks
@@ -41,13 +45,22 @@ BUILTIN_DIR = Path(__file__).resolve().parents[1] / "workflows"
 _NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
 
 
+# After a unit spelling: not part of a longer unit ("m" in "mm", "m^3", "m/s").
+_UNIT_END = r"(?![\w^/²³⁴*])"
+
+
 class Parameter(BaseModel):
     name: str
     description: str = Field(max_length=200)
     unit: str = Field(default="", max_length=24)
-    # Regular expressions tried in order; the first capture group that matches is the value.
-    # `NUM` in a pattern stands for a number.
+    # Regular expressions; every match of every pattern is read. `NUM` stands for a number.
     patterns: list[str] = Field(default_factory=list)
+    # Spellings of the declared unit, and only that unit ("m", "metres"; never "mm"). A router
+    # value is grounded by a number written next to one of them. There is no unit conversion.
+    unit_aliases: list[str] = Field(default_factory=list)
+    # Words that name this parameter ("Z", "section modulus"). When the text has several
+    # numbers in the unit, those in a clause with a label are the candidates.
+    labels: list[str] = Field(default_factory=list)
 
     @field_validator("name")
     @classmethod
@@ -56,14 +69,59 @@ class Parameter(BaseModel):
             raise ValueError("parameter names are snake_case")
         return value
 
-    def extract(self, goal: str) -> float | None:
+    @field_validator("patterns", "unit_aliases", "labels")
+    @classmethod
+    def _regexes(cls, value: list[str]) -> list[str]:
+        for pattern in value:
+            re.compile(pattern.replace("NUM", f"({_NUMBER})"))
+        return value
+
+    def occurrences(self, goal: str) -> list[tuple[float, int, int]]:
+        """Every (value, start, end) the parameter's own patterns read, not just the first."""
+        found = []
         for pattern in self.patterns:
-            match = re.search(pattern.replace("NUM", f"({_NUMBER})"), goal, flags=re.IGNORECASE)
-            if match:
-                value = next((g for g in match.groups() if g is not None), None)
-                if value is not None:
-                    return float(value)
-        return None
+            for m in re.finditer(pattern.replace("NUM", f"({_NUMBER})"), goal, flags=re.IGNORECASE):
+                index = next((i for i, g in enumerate(m.groups(), 1) if g is not None), None)
+                if index is not None:
+                    found.append((float(m.group(index)), m.start(), m.end()))
+        return found
+
+    def unit_occurrences(self, goal: str) -> list[tuple[float, int, int]]:
+        """Every number written in this parameter's declared unit (any declared spelling)."""
+        aliases = self.unit_aliases or ([re.escape(self.unit)] if self.unit else [])
+        if not aliases:
+            return []
+        regex = rf"(?<![\w.])({_NUMBER})\s*(?:{'|'.join(aliases)}){_UNIT_END}"
+        return [
+            (float(m.group(1)), m.start(), m.end()) for m in re.finditer(regex, goal, flags=re.IGNORECASE)
+        ]
+
+
+class Rule(BaseModel):
+    """One reviewed phrase of an admission block: an id for the trace, and a regular expression."""
+
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]{1,47}$")
+    pattern: str
+
+    @field_validator("pattern")
+    @classmethod
+    def _pattern(cls, value: str) -> str:
+        re.compile(value)
+        return value
+
+
+class AdmissionRules(BaseModel):
+    """When a recognised goal may run this workflow (agents/admission.py, ADR-0012).
+
+    `requires` and `provides` are the positive evidence: every required condition stated and
+    not negated, and at least one result this workflow computes asked for. `conflicts` and
+    `other_outputs` are closed lists of known rivals: any mention abstains.
+    """
+
+    requires: list[Rule] = Field(min_length=1)
+    conflicts: list[Rule] = Field(default_factory=list)
+    provides: list[Rule] = Field(min_length=1)
+    other_outputs: list[Rule] = Field(default_factory=list)
 
 
 class Verdict(BaseModel):
@@ -88,13 +146,12 @@ class Workflow(BaseModel):
     # report template (and a passing verification) the run needs no reporting model either.
     report: list[str] = Field(default_factory=list)
     verdict: Verdict | None = None
+    # Required: a workflow without an admission block is refused at load.
+    admission: AdmissionRules
 
     def recognises(self, goal: str) -> bool:
+        """A candidate, not a decision: whether it may run is the admission gate's call."""
         return all(re.search(p, goal, flags=re.IGNORECASE) for p in self.match)
-
-    def extract(self, goal: str) -> dict[str, float] | None:
-        values = {p.name: p.extract(goal) for p in self.parameters}
-        return None if any(v is None for v in values.values()) else values  # type: ignore[return-value]
 
     def instantiate(self, goal: str, params: dict[str, float]) -> Plan:
         """The typed plan for these parameter values. Raises if the result is not a valid plan."""
@@ -119,14 +176,15 @@ class Workflow(BaseModel):
             "params": {p.name: f"{p.description} [{p.unit}]" for p in self.parameters},
         }
 
-    def stamp(self, params: dict[str, float]) -> dict[str, Any]:
-        """What the run records about the script it used."""
+    def stamp(self, params: dict[str, float], admission: dict[str, Any]) -> dict[str, Any]:
+        """What the run records about the script it used, including the gate's decision."""
         return {
             "name": self.name,
             "version": self.version,
             "params": params,
             "report": list(self.report),
             "verdict": self.verdict.model_dump() if self.verdict else None,
+            "admission": admission,
         }
 
 
@@ -167,20 +225,18 @@ class WorkflowLibrary:
     def catalog(self) -> list[dict[str, Any]]:
         return [w.catalog_entry() for w in self._by_name.values()]
 
-    def match(self, goal: str) -> tuple[Workflow, dict[str, float]] | None:
-        """Deterministic match: recognised, and every parameter readable from the text."""
-        for workflow in self._by_name.values():
-            if workflow.recognises(goal):
-                params = workflow.extract(goal)
-                if params is not None:
-                    return workflow, params
-        return None
+    def recognise(self, goal: str) -> list[Workflow]:
+        """Every workflow whose `match` patterns all occur in the goal: candidates for the gate."""
+        return [w for w in self._by_name.values() if w.recognises(goal)]
 
 
 def render_report(stamp: dict[str, Any], board: dict[str, Any], verification: dict[str, Any]) -> str | None:
     """A workflow's templated report from the board, or None when it cannot be rendered."""
     lines = stamp.get("report") or []
     if not lines or not verification.get("ok"):
+        return None
+    # Second lock: no templated report for a workflow the admission gate did not admit.
+    if (stamp.get("admission") or {}).get("decision") != "eligible":
         return None
     entries = board.get("entries", {})
 
