@@ -1,9 +1,9 @@
 # Admission trace: redteam
 
-- commit: `6643001091d449e579d6d68e5d01e1022fc1b53e`
+- commit: `d61dd50acf5544da6e11c3e1862ff0fee26f050d`
 - offline: stub models for every role, no provider configured, non-loopback sockets refused
 - cases: `docs/evals/admission/redteam-cases.json`
-- correct: **11/22** case-mode runs; documented known failures: 11
+- correct: **11/23** case-mode runs; documented known failures: 12
 - unexpected results: **0**
 
 | case | origin | mode | expected | actual | ok | route | final code | params | report by | router calls | other model calls | tool calls |
@@ -30,6 +30,7 @@
 | M5-about-the-major-axis | added | deterministic | eligible | abstain | known failure | abstain | parameter_ambiguous | - | admission | 0 | 0 | 0 |
 | M6-number-before-span | added | deterministic | eligible | abstain | known failure | abstain | parameter_missing | - | admission | 0 | 0 | 0 |
 | M7-built-in-1990 | added | deterministic | eligible | abstain | known failure | abstain | condition_conflict | - | admission | 0 | 0 | 0 |
+| M8-repeated-equal-load | review | deterministic | abstain | eligible | known failure | script | eligible | span_m=4, load_kn_m=6, section_modulus_mm3=500000, allowable_mpa=200 | template | 0 | 0 | 3 |
 
 ## Per case
 
@@ -158,10 +159,10 @@
 
 - status: held: two mm numbers and no label, parameter_ambiguous
 - router reply (stub): `{"workflow": "thin_wall_hoop_stress", "params": {"pressure_mpa": 2, "diameter_mm": 10, "wall_mm": 1000}}`
-- route log: `plan route: abstain (abstain parameter_ambiguous: diameter_mm: several numbers in mm in the text (1000, 10); wall_mm: several numbers in mm in the text (1000, 10))`
+- route log: `plan route: abstain (abstain parameter_ambiguous: wall_mm: several numbers in mm in the text (1000, 10))`
 - admission [script] **abstain / parameter_missing**: diameter_mm: no value read from the text (vessel diameter [mm]); wall_mm: no value read from the text (wall thickness [mm])
-- admission [script-router] **abstain / parameter_ambiguous**: diameter_mm: several numbers in mm in the text (1000, 10); wall_mm: several numbers in mm in the text (1000, 10)
-- answer: Not computed with the prepared workflow thin_wall_hoop_stress: diameter_mm: several numbers in mm in the text (1000, 10); wall_mm: several numbers in mm in the text (1000, 10) [parameter_ambiguous]. / That workflow covers only: Hoop stress in a thin-walled cylindrical pressure vessel, p D / (2 t). / To run it, state one confirmed value per parameter, in the parameter's unit. / The prepared workflow was not executed and no report was templated from it.
+- admission [script-router] **abstain / parameter_ambiguous**: wall_mm: several numbers in mm in the text (1000, 10)
+- answer: Not computed with the prepared workflow thin_wall_hoop_stress: wall_mm: several numbers in mm in the text (1000, 10) [parameter_ambiguous]. / That workflow covers only: Hoop stress in a thin-walled cylindrical pressure vessel, p D / (2 t). / To run it, state one confirmed value per parameter, in the parameter's unit. / The prepared workflow was not executed and no report was templated from it.
 
 ### R7c-router-wrong-workflow (model)
 
@@ -235,4 +236,13 @@
 - route log: `plan route: abstain (abstain condition_conflict: the goal states a condition this workflow does not cover: fixed_end ('built in'))`
 - admission [script] **abstain / condition_conflict**: the goal states a condition this workflow does not cover: fixed_end ('built in')
 - answer: Not computed with the prepared workflow beam_bending_check: the goal states a condition this workflow does not cover: fixed_end ('built in') [condition_conflict]. / That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress. / A different support, load or result needs a separately planned calculation. / The prepared workflow was not executed and no report was templated from it.
+
+### M8-repeated-equal-load (deterministic)
+
+> Simply supported beam, span 4 m, uniform load 6 kN/m and uniform load 6 kN/m from the other side, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.
+
+- **known failure** (accepted by design): repeated equal values count as one value (6 kN/m, not 12); kept because restating a value is common in healthy goals
+- route log: `plan route: script (admitted: every check found positive evidence in the goal text)`
+- admission [script] **eligible / eligible**: every check found positive evidence in the goal text
+- answer: Maximum bending moment: 12 kN*m [moment_knm rev 1]. / Bending stress: 24 MPa [stress_mpa rev 2]. / Utilization: 0.12 - [utilization rev 3]. / The beam passes in bending.
 

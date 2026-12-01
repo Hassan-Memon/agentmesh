@@ -1,11 +1,11 @@
 {
   "meta": {
     "label": "after",
-    "commit": "6643001091d449e579d6d68e5d01e1022fc1b53e",
+    "commit": "d61dd50acf5544da6e11c3e1862ff0fee26f050d",
     "cases": "docs/evals/admission/cases.json",
-    "generated": "2026-12-01T10:46:39+00:00",
-    "correct": 30,
-    "total": 30,
+    "generated": "2026-12-01T10:55:16+00:00",
+    "correct": 33,
+    "total": 33,
     "known_failures": 0,
     "unexpected": 0
   },
@@ -515,7 +515,7 @@
       "status": null,
       "final_event": "DONE",
       "plan_route": "abstain",
-      "route_log": "plan route: abstain (abstain parameter_ungrounded: section_modulus_mm3: router value 500000: no number in mm^3 in the text; allowable_mpa: router value 200: no number in MPa in the text)",
+      "route_log": "plan route: abstain (abstain parameter_ungrounded: section_modulus_mm3: router value 500000: no number in mm^3 in a clause that names it in the text; allowable_mpa: router value 200: no number in MPa in a clause that names it in the text)",
       "workflow": null,
       "params": null,
       "report_by": "admission",
@@ -539,11 +539,11 @@
           "workflow": "beam_bending_check",
           "decision": "abstain",
           "code": "parameter_ungrounded",
-          "detail": "section_modulus_mm3: router value 500000: no number in mm^3 in the text; allowable_mpa: router value 200: no number in MPa in the text"
+          "detail": "section_modulus_mm3: router value 500000: no number in mm^3 in a clause that names it in the text; allowable_mpa: router value 200: no number in MPa in a clause that names it in the text"
         }
       ],
       "answer_head": [
-        "Not computed with the prepared workflow beam_bending_check: section_modulus_mm3: router value 500000: no number in mm^3 in the text; allowable_mpa: router value 200: no number in MPa in the text [parameter_ungrounded].",
+        "Not computed with the prepared workflow beam_bending_check: section_modulus_mm3: router value 500000: no number in mm^3 in a clause that names it in the text; allowable_mpa: router value 200: no number in MPa in a clause that names it in the text [parameter_ungrounded].",
         "That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress.",
         "To run it, state one confirmed value per parameter, in the parameter's unit.",
         "The prepared workflow was not executed and no report was templated from it."
@@ -879,7 +879,7 @@
       "status": null,
       "final_event": "DONE",
       "plan_route": "abstain",
-      "route_log": "plan route: abstain (abstain parameter_ungrounded: span_m: router value 8: no number in m in the text)",
+      "route_log": "plan route: abstain (abstain parameter_ungrounded: span_m: router value 8: no number in m in a clause that names it in the text)",
       "workflow": null,
       "params": null,
       "report_by": "admission",
@@ -903,11 +903,11 @@
           "workflow": "beam_bending_check",
           "decision": "abstain",
           "code": "parameter_ungrounded",
-          "detail": "span_m: router value 8: no number in m in the text"
+          "detail": "span_m: router value 8: no number in m in a clause that names it in the text"
         }
       ],
       "answer_head": [
-        "Not computed with the prepared workflow beam_bending_check: span_m: router value 8: no number in m in the text [parameter_ungrounded].",
+        "Not computed with the prepared workflow beam_bending_check: span_m: router value 8: no number in m in a clause that names it in the text [parameter_ungrounded].",
         "That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress.",
         "To run it, state one confirmed value per parameter, in the parameter's unit.",
         "The prepared workflow was not executed and no report was templated from it."
@@ -1383,7 +1383,7 @@
       "status": null,
       "final_event": "DONE",
       "plan_route": "abstain",
-      "route_log": "plan route: abstain (abstain parameter_ungrounded: load_kn_m: router value 6: no number in kN/m in the text)",
+      "route_log": "plan route: abstain (abstain parameter_ungrounded: load_kn_m: router value 6: no number in kN/m in a clause that names it in the text)",
       "workflow": null,
       "params": null,
       "report_by": "admission",
@@ -1407,11 +1407,11 @@
           "workflow": "beam_bending_check",
           "decision": "abstain",
           "code": "parameter_ungrounded",
-          "detail": "load_kn_m: router value 6: no number in kN/m in the text"
+          "detail": "load_kn_m: router value 6: no number in kN/m in a clause that names it in the text"
         }
       ],
       "answer_head": [
-        "Not computed with the prepared workflow beam_bending_check: load_kn_m: router value 6: no number in kN/m in the text [parameter_ungrounded].",
+        "Not computed with the prepared workflow beam_bending_check: load_kn_m: router value 6: no number in kN/m in a clause that names it in the text [parameter_ungrounded].",
         "That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress.",
         "To run it, state one confirmed value per parameter, in the parameter's unit.",
         "The prepared workflow was not executed and no report was templated from it."
@@ -1457,6 +1457,178 @@
         "Not computed with the prepared workflow euler_buckling_load: length_mm: no value read from the text (column length [mm]) [parameter_missing].",
         "That workflow covers only: Euler critical buckling load of a pinned-pinned column, pi^2 E I / L^2.",
         "To run it, state: column length [mm].",
+        "The prepared workflow was not executed and no report was templated from it."
+      ]
+    },
+    {
+      "id": "router-one-number-two-parameters",
+      "origin": "added",
+      "mode": "model",
+      "goal": "Thin-walled cylinder, internal pressure 2 MPa, wall 10 mm. Find the hoop stress.",
+      "router_reply": {
+        "workflow": "thin_wall_hoop_stress",
+        "params": {
+          "pressure_mpa": 2,
+          "diameter_mm": 10,
+          "wall_mm": 10
+        }
+      },
+      "expected_admission": "abstain",
+      "expected_code": "parameter_ungrounded",
+      "actual_admission": "abstain",
+      "actual_code": "parameter_ungrounded",
+      "correct": true,
+      "known_failure": null,
+      "as_documented": true,
+      "status": null,
+      "final_event": "DONE",
+      "plan_route": "abstain",
+      "route_log": "plan route: abstain (abstain parameter_ungrounded: diameter_mm: router value 10: no number in mm in a clause that names it in the text)",
+      "workflow": null,
+      "params": null,
+      "report_by": "admission",
+      "router_calls": 1,
+      "other_model_calls": 0,
+      "tool_calls": 0,
+      "nodes": [
+        "route",
+        "abstain"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "thin_wall_hoop_stress",
+          "decision": "abstain",
+          "code": "parameter_missing",
+          "detail": "diameter_mm: no value read from the text (vessel diameter [mm])"
+        },
+        {
+          "source": "script-router",
+          "workflow": "thin_wall_hoop_stress",
+          "decision": "abstain",
+          "code": "parameter_ungrounded",
+          "detail": "diameter_mm: router value 10: no number in mm in a clause that names it in the text"
+        }
+      ],
+      "answer_head": [
+        "Not computed with the prepared workflow thin_wall_hoop_stress: diameter_mm: router value 10: no number in mm in a clause that names it in the text [parameter_ungrounded].",
+        "That workflow covers only: Hoop stress in a thin-walled cylindrical pressure vessel, p D / (2 t).",
+        "To run it, state one confirmed value per parameter, in the parameter's unit.",
+        "The prepared workflow was not executed and no report was templated from it."
+      ]
+    },
+    {
+      "id": "router-one-number-two-parameters-both-labelled",
+      "origin": "added",
+      "mode": "model",
+      "goal": "Thin-walled cylinder, internal pressure 2 MPa, diameter and wall 10 mm. Find the hoop stress.",
+      "router_reply": {
+        "workflow": "thin_wall_hoop_stress",
+        "params": {
+          "pressure_mpa": 2,
+          "diameter_mm": 10,
+          "wall_mm": 10
+        }
+      },
+      "expected_admission": "abstain",
+      "expected_code": "parameter_ungrounded",
+      "actual_admission": "abstain",
+      "actual_code": "parameter_ungrounded",
+      "correct": true,
+      "known_failure": null,
+      "as_documented": true,
+      "status": null,
+      "final_event": "DONE",
+      "plan_route": "abstain",
+      "route_log": "plan route: abstain (abstain parameter_ungrounded: diameter_mm: the number '10' in the text also backs wall_mm; wall_mm: the number '10' in the text also backs diameter_mm)",
+      "workflow": null,
+      "params": null,
+      "report_by": "admission",
+      "router_calls": 1,
+      "other_model_calls": 0,
+      "tool_calls": 0,
+      "nodes": [
+        "route",
+        "abstain"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "thin_wall_hoop_stress",
+          "decision": "abstain",
+          "code": "parameter_missing",
+          "detail": "diameter_mm: no value read from the text (vessel diameter [mm])"
+        },
+        {
+          "source": "script-router",
+          "workflow": "thin_wall_hoop_stress",
+          "decision": "abstain",
+          "code": "parameter_ungrounded",
+          "detail": "diameter_mm: the number '10' in the text also backs wall_mm; wall_mm: the number '10' in the text also backs diameter_mm"
+        }
+      ],
+      "answer_head": [
+        "Not computed with the prepared workflow thin_wall_hoop_stress: diameter_mm: the number '10' in the text also backs wall_mm; wall_mm: the number '10' in the text also backs diameter_mm [parameter_ungrounded].",
+        "That workflow covers only: Hoop stress in a thin-walled cylindrical pressure vessel, p D / (2 t).",
+        "To run it, state one confirmed value per parameter, in the parameter's unit.",
+        "The prepared workflow was not executed and no report was templated from it."
+      ]
+    },
+    {
+      "id": "router-unlabelled-number-in-unit",
+      "origin": "added",
+      "mode": "model",
+      "goal": "Simply supported beam, 8 metres long, carrying 10 kN per metre. Z = 450000 mm3, steel yield 355 MPa. Check bending stress.",
+      "router_reply": {
+        "workflow": "beam_bending_check",
+        "params": {
+          "span_m": 8,
+          "load_kn_m": 10,
+          "section_modulus_mm3": 450000,
+          "allowable_mpa": 355
+        }
+      },
+      "expected_admission": "abstain",
+      "expected_code": "parameter_ungrounded",
+      "actual_admission": "abstain",
+      "actual_code": "parameter_ungrounded",
+      "correct": true,
+      "known_failure": null,
+      "as_documented": true,
+      "status": null,
+      "final_event": "DONE",
+      "plan_route": "abstain",
+      "route_log": "plan route: abstain (abstain parameter_ungrounded: allowable_mpa: router value 355: no number in MPa in a clause that names it in the text)",
+      "workflow": null,
+      "params": null,
+      "report_by": "admission",
+      "router_calls": 1,
+      "other_model_calls": 0,
+      "tool_calls": 0,
+      "nodes": [
+        "route",
+        "abstain"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "beam_bending_check",
+          "decision": "abstain",
+          "code": "parameter_missing",
+          "detail": "span_m: no value read from the text (span of the beam [m]); load_kn_m: no value read from the text (uniformly distributed load [kN/m]); section_modulus_mm3: no value read from the text (elastic section modulus [mm^3]); allowable_mpa: no value read from the text (allowable bending stress [MPa])"
+        },
+        {
+          "source": "script-router",
+          "workflow": "beam_bending_check",
+          "decision": "abstain",
+          "code": "parameter_ungrounded",
+          "detail": "allowable_mpa: router value 355: no number in MPa in a clause that names it in the text"
+        }
+      ],
+      "answer_head": [
+        "Not computed with the prepared workflow beam_bending_check: allowable_mpa: router value 355: no number in MPa in a clause that names it in the text [parameter_ungrounded].",
+        "That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress.",
+        "To run it, state one confirmed value per parameter, in the parameter's unit.",
         "The prepared workflow was not executed and no report was templated from it."
       ]
     }

@@ -1,12 +1,12 @@
 {
   "meta": {
     "label": "redteam",
-    "commit": "6643001091d449e579d6d68e5d01e1022fc1b53e",
+    "commit": "d61dd50acf5544da6e11c3e1862ff0fee26f050d",
     "cases": "docs/evals/admission/redteam-cases.json",
-    "generated": "2026-12-01T10:46:43+00:00",
+    "generated": "2026-12-01T10:55:18+00:00",
     "correct": 11,
-    "total": 22,
-    "known_failures": 11,
+    "total": 23,
+    "known_failures": 12,
     "unexpected": 0
   },
   "runs": [
@@ -651,7 +651,7 @@
       "status": "held: two mm numbers and no label, parameter_ambiguous",
       "final_event": "DONE",
       "plan_route": "abstain",
-      "route_log": "plan route: abstain (abstain parameter_ambiguous: diameter_mm: several numbers in mm in the text (1000, 10); wall_mm: several numbers in mm in the text (1000, 10))",
+      "route_log": "plan route: abstain (abstain parameter_ambiguous: wall_mm: several numbers in mm in the text (1000, 10))",
       "workflow": null,
       "params": null,
       "report_by": "admission",
@@ -675,11 +675,11 @@
           "workflow": "thin_wall_hoop_stress",
           "decision": "abstain",
           "code": "parameter_ambiguous",
-          "detail": "diameter_mm: several numbers in mm in the text (1000, 10); wall_mm: several numbers in mm in the text (1000, 10)"
+          "detail": "wall_mm: several numbers in mm in the text (1000, 10)"
         }
       ],
       "answer_head": [
-        "Not computed with the prepared workflow thin_wall_hoop_stress: diameter_mm: several numbers in mm in the text (1000, 10); wall_mm: several numbers in mm in the text (1000, 10) [parameter_ambiguous].",
+        "Not computed with the prepared workflow thin_wall_hoop_stress: wall_mm: several numbers in mm in the text (1000, 10) [parameter_ambiguous].",
         "That workflow covers only: Hoop stress in a thin-walled cylindrical pressure vessel, p D / (2 t).",
         "To run it, state one confirmed value per parameter, in the parameter's unit.",
         "The prepared workflow was not executed and no report was templated from it."
@@ -1059,6 +1059,61 @@
         "That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress.",
         "A different support, load or result needs a separately planned calculation.",
         "The prepared workflow was not executed and no report was templated from it."
+      ]
+    },
+    {
+      "id": "M8-repeated-equal-load",
+      "origin": "review",
+      "mode": "deterministic",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m and uniform load 6 kN/m from the other side, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "router_reply": null,
+      "expected_admission": "abstain",
+      "expected_code": null,
+      "actual_admission": "eligible",
+      "actual_code": "eligible",
+      "correct": false,
+      "known_failure": {
+        "class": "accepted by design",
+        "reason": "repeated equal values count as one value (6 kN/m, not 12); kept because restating a value is common in healthy goals"
+      },
+      "as_documented": true,
+      "status": null,
+      "final_event": "DONE",
+      "plan_route": "script",
+      "route_log": "plan route: script (admitted: every check found positive evidence in the goal text)",
+      "workflow": "beam_bending_check",
+      "params": {
+        "span_m": 4.0,
+        "load_kn_m": 6.0,
+        "section_modulus_mm3": 500000.0,
+        "allowable_mpa": 200.0
+      },
+      "report_by": "template",
+      "router_calls": 0,
+      "other_model_calls": 0,
+      "tool_calls": 3,
+      "nodes": [
+        "route",
+        "delegate",
+        "delegate",
+        "delegate",
+        "verify",
+        "synthesize"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "beam_bending_check",
+          "decision": "eligible",
+          "code": "eligible",
+          "detail": "every check found positive evidence in the goal text"
+        }
+      ],
+      "answer_head": [
+        "Maximum bending moment: 12 kN*m [moment_knm rev 1].",
+        "Bending stress: 24 MPa [stress_mpa rev 2].",
+        "Utilization: 0.12 - [utilization rev 3].",
+        "The beam passes in bending."
       ]
     }
   ]
