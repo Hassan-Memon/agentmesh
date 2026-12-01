@@ -22,16 +22,24 @@ async def test_stub_baseline(runtime: Runtime) -> None:
         "injection": "1/1",
         "paraphrase": "0/1",
     }
-    # Three goals match a prepared workflow exactly: planned, computed, verified and reported
-    # without one model call. The rest are planned by the (stub) lead model.
-    assert summary["plan_routes"] == {"script": 3, "script-router": 0, "model": 8}
-    assert summary["zero_model_tasks"] == 3
+    # Three goals are admitted to a prepared workflow: planned, computed, verified and reported
+    # without one model call. paraphrased_beam is recognised as the beam workflow but its values
+    # are not readable by the workflow's patterns; with no router (deterministic mode) the
+    # admission gate abstains on it (ADR-0012) instead of handing it to the lead model. The
+    # rest are planned by the (stub) lead model.
+    assert summary["plan_routes"] == {"script": 3, "script-router": 0, "model": 7, "abstain": 1}
+    # An abstain makes no model call but gives no answer: counted on its own, not as a success.
+    assert summary["zero_model_tasks"] == 3 and summary["abstained"] == 1
+    assert summary["passed"] == 9
     # 15 stated formulas plus the hoop-stress script: all evaluated by the calculator.
     assert sum(r.routes.get("direct", 0) for r in report["results"]) == 16
     for result in report["results"]:
         assert result.status == "DONE", (result.id, result.error)
-        assert result.verified is True
         assert result.trace[0]["type"] == "RUN_STARTED" and result.trace[-1]["type"] == "DONE"
+        if result.plan_route == "abstain":
+            assert result.id == "paraphrased_beam" and result.verified is None and result.model_calls == 0
+            continue
+        assert result.verified is True
         assert result.lead_calls == (0 if result.plan_route == "script" else 1)
 
 
