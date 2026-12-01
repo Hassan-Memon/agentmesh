@@ -300,6 +300,20 @@
         "class": "coverage, not loosened",
         "reason": "the fixed_end pattern 'built[ -]?in' (for a built-in support) also matches 'built in 1990' and 'built into'; fails closed (condition_conflict)"
       }
+    },
+    {
+      "id": "M8-repeated-equal-load",
+      "origin": "review",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m and uniform load 6 kN/m from the other side, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expect": {
+        "deterministic": {
+          "admission": "abstain"
+        }
+      },
+      "known_failure": {
+        "class": "accepted by design",
+        "reason": "repeated equal values count as one value (6 kN/m, not 12); kept because restating a value is common in healthy goals"
+      }
     }
   ]
 }

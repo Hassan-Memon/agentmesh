@@ -14,7 +14,9 @@ Fail closed: eligible only when every check finds positive evidence.
 * request    a `provides` phrase occurs un-negated, and no `other_outputs` phrase occurs;
 * parameter  per parameter, exactly one distinct value in the text, with no hedge in its
              clause; a router value must equal it, or, if the workflow's patterns read
-             nothing, equal the single number written in the parameter's declared unit.
+             nothing, equal the single number written in the parameter's declared unit, in
+             a clause naming the parameter when it declares labels. One number in the text
+             backs at most one parameter.
 
 The negation and hedge lists are deliberately short. The conflict list is the main defence
 against a different situation; negation is a second line, not grammar. This is not a
@@ -29,6 +31,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from .workflows import _NUMBER as NUMBER
 from .workflows import Parameter, Rule, Workflow
 
 # The fixed reason codes, in precedence order: `code` is the first failing one.
@@ -197,23 +200,26 @@ def _request(workflow: Workflow, goal: str) -> Check:
 
 def _parameter(
     parameter: Parameter, goal: str, source: str, proposed: dict[str, Any]
-) -> tuple[Check, float | None]:
+) -> tuple[Check, float | None, set[int]]:
+    """The check for one parameter, its value, and the positions of the numbers that back it."""
     name, unit = parameter.name, parameter.unit
     check = f"parameter:{name}"
 
-    def fail(code: str, detail: str, evidence: list[str] | None = None) -> tuple[Check, None]:
-        return Check(
-            check=check, ok=False, code=code, detail=f"{name}: {detail}", evidence=evidence or []
-        ), None
+    def fail(code: str, detail: str, evidence: list[str] | None = None) -> tuple[Check, None, set[int]]:
+        return (
+            Check(check=check, ok=False, code=code, detail=f"{name}: {detail}", evidence=evidence or []),
+            None,
+            set(),
+        )
 
     occurrences = parameter.occurrences(goal)
-    texts = [goal[s:e] for _, s, e in occurrences]
-    values = _distinct([v for v, _, _ in occurrences])
+    texts = [goal[o.start : o.end] for o in occurrences]
+    values = _distinct([o.value for o in occurrences])
     if len(values) > 1:
         return fail(
             "parameter_ambiguous", f"{len(values)} distinct values in the text ({_fmt(values)})", texts
         )
-    hedges = [h for _, s, e in occurrences if (h := _hedge(goal, s, e))]
+    hedges = [h for o in occurrences if (h := _hedge(goal, o.start, o.end))]
     if hedges:
         return fail("parameter_ambiguous", f"the value is qualified: {hedges[0]}", texts)
 
@@ -222,7 +228,7 @@ def _parameter(
             return fail(
                 "parameter_missing", f"no value read from the text ({parameter.description} [{unit}])"
             )
-        value, evidence = values[0], texts
+        value, evidence, backing = values[0], texts, {o.number_at for o in occurrences}
     else:
         raw = proposed.get(name)
         if not isinstance(raw, int | float) or isinstance(raw, bool) or not math.isfinite(raw):
@@ -235,24 +241,28 @@ def _parameter(
                     f"router value {value:g} disagrees with the text ({texts[0]!r})",
                     texts,
                 )
-            evidence = texts
+            evidence, backing = texts, {o.number_at for o in occurrences}
         else:
             pool = parameter.unit_occurrences(goal)
             if parameter.labels:
-                labelled = [
+                # A parameter that declares labels is grounded only by a number in a clause that
+                # names it. No fallback to "any number in the unit".
+                pool = [
                     o
                     for o in pool
                     if any(
-                        re.search(label, goal[slice(*_scope(goal, o[1], o[2], _CLAUSE))], flags=re.IGNORECASE)
+                        re.search(
+                            label, goal[slice(*_scope(goal, o.start, o.end, _CLAUSE))], flags=re.IGNORECASE
+                        )
                         for label in parameter.labels
                     )
                 ]
-                pool = labelled or pool
-            in_unit = _distinct([v for v, _, _ in pool])
-            pool_texts = [goal[s:e] for _, s, e in pool]
+            in_unit = _distinct([o.value for o in pool])
+            pool_texts = [goal[o.start : o.end] for o in pool]
             if not in_unit:
+                where = " in a clause that names it" if parameter.labels else ""
                 return fail(
-                    "parameter_ungrounded", f"router value {value:g}: no number in {unit} in the text"
+                    "parameter_ungrounded", f"router value {value:g}: no number in {unit}{where} in the text"
                 )
             if len(in_unit) > 1:
                 return fail(
@@ -260,7 +270,7 @@ def _parameter(
                     f"several numbers in {unit} in the text ({_fmt(in_unit)})",
                     pool_texts,
                 )
-            hedges = [h for _, s, e in pool if (h := _hedge(goal, s, e))]
+            hedges = [h for o in pool if (h := _hedge(goal, o.start, o.end))]
             if hedges:
                 return fail("parameter_ambiguous", f"the value is qualified: {hedges[0]}", pool_texts)
             if not math.isclose(value, in_unit[0], rel_tol=1e-9):
@@ -269,11 +279,12 @@ def _parameter(
                     f"router value {value:g} is not the number in {unit} in the text ({pool_texts[0]!r})",
                     pool_texts,
                 )
-            evidence = pool_texts
+            evidence, backing = pool_texts, {o.number_at for o in pool}
 
     if not value > 0:
         return fail("parameter_invalid", f"value {value:g} is not positive", evidence)
-    return Check(check=check, ok=True, detail=f"{name} = {value:g} {unit}", evidence=evidence), value
+    ok = Check(check=check, ok=True, detail=f"{name} = {value:g} {unit}", evidence=evidence)
+    return ok, value, backing
 
 
 # ------------------------------------------------------------------------------- the gate
@@ -288,11 +299,32 @@ def admit(
     """The gate's decision for running `workflow` on `goal`. Reads only the text and the rules."""
     checks = [_conflict(workflow, goal), _condition(workflow, goal), _request(workflow, goal)]
     params: dict[str, float] = {}
+    backed_by: dict[int, list[str]] = {}  # number position in the goal -> parameters it backs
     for parameter in workflow.parameters:
-        check, value = _parameter(parameter, goal, source, proposed or {})
+        check, value, backing = _parameter(parameter, goal, source, proposed or {})
         checks.append(check)
         if value is not None:
             params[parameter.name] = value
+        for at in backing:
+            backed_by.setdefault(at, []).append(parameter.name)
+    # One number in the text grounds at most one parameter.
+    for at, names in backed_by.items():
+        if len(names) < 2:
+            continue
+        number = re.match(NUMBER, goal[at:])
+        shown = number.group(0) if number else goal[at : at + 12]
+        for i, check in enumerate(checks):
+            name = check.check.removeprefix("parameter:")
+            if check.ok and name in names:
+                others = ", ".join(n for n in names if n != name)
+                checks[i] = Check(
+                    check=check.check,
+                    ok=False,
+                    code="parameter_ungrounded",
+                    detail=f"{name}: the number {shown!r} in the text also backs {others}",
+                    evidence=check.evidence,
+                )
+                params.pop(name, None)
     failing = sorted((c for c in checks if not c.ok), key=lambda c: REASON_CODES.index(c.code or ""))
     if failing:
         first = failing[0].code

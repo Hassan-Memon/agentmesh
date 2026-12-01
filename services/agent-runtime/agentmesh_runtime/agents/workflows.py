@@ -33,7 +33,7 @@ import logging
 import re
 from pathlib import Path
 from string import Template
-from typing import Any
+from typing import Any, NamedTuple
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -52,6 +52,16 @@ _NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
 UNIT_GUARD = r"(?![\^/\d¹²³⁴⁵⁶⁷⁸⁹⁰])"
 # A unit spelling also must not run into a letter or "*" ("m" in "mm", "kN*m").
 _UNIT_END = UNIT_GUARD + r"(?![\w*])"
+
+
+class Occurrence(NamedTuple):
+    """A value read from the goal: the matched text is goal[start:end], the number starts at
+    `number_at`. The number's position identifies it: one number grounds at most one parameter."""
+
+    value: float
+    start: int
+    end: int
+    number_at: int
 
 
 class Parameter(BaseModel):
@@ -81,25 +91,26 @@ class Parameter(BaseModel):
             re.compile(pattern.replace("NUM", f"({_NUMBER})"))
         return value
 
-    def occurrences(self, goal: str) -> list[tuple[float, int, int]]:
-        """Every (value, start, end) the parameter's own patterns read, not just the first."""
+    def occurrences(self, goal: str) -> list[Occurrence]:
+        """Every value the parameter's own patterns read, not just the first."""
         found = []
         for pattern in self.patterns:
             regex = pattern.replace("NUM", f"({_NUMBER})") + UNIT_GUARD
             for m in re.finditer(regex, goal, flags=re.IGNORECASE):
                 index = next((i for i, g in enumerate(m.groups(), 1) if g is not None), None)
                 if index is not None:
-                    found.append((float(m.group(index)), m.start(), m.end()))
+                    found.append(Occurrence(float(m.group(index)), m.start(), m.end(), m.start(index)))
         return found
 
-    def unit_occurrences(self, goal: str) -> list[tuple[float, int, int]]:
+    def unit_occurrences(self, goal: str) -> list[Occurrence]:
         """Every number written in this parameter's declared unit (any declared spelling)."""
         aliases = self.unit_aliases or ([re.escape(self.unit)] if self.unit else [])
         if not aliases:
             return []
         regex = rf"(?<![\w.])({_NUMBER})\s*(?:{'|'.join(aliases)}){_UNIT_END}"
         return [
-            (float(m.group(1)), m.start(), m.end()) for m in re.finditer(regex, goal, flags=re.IGNORECASE)
+            Occurrence(float(m.group(1)), m.start(), m.end(), m.start(1))
+            for m in re.finditer(regex, goal, flags=re.IGNORECASE)
         ]
 
 

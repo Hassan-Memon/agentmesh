@@ -207,6 +207,33 @@
       "expect": {
         "deterministic": {"admission": "abstain", "code": "parameter_missing"}
       }
+    },
+    {
+      "id": "router-one-number-two-parameters",
+      "origin": "added",
+      "goal": "Thin-walled cylinder, internal pressure 2 MPa, wall 10 mm. Find the hoop stress.",
+      "router_reply": {"workflow": "thin_wall_hoop_stress", "params": {"pressure_mpa": 2, "diameter_mm": 10, "wall_mm": 10}},
+      "expect": {
+        "model": {"admission": "abstain", "code": "parameter_ungrounded", "router_called": true}
+      }
+    },
+    {
+      "id": "router-one-number-two-parameters-both-labelled",
+      "origin": "added",
+      "goal": "Thin-walled cylinder, internal pressure 2 MPa, diameter and wall 10 mm. Find the hoop stress.",
+      "router_reply": {"workflow": "thin_wall_hoop_stress", "params": {"pressure_mpa": 2, "diameter_mm": 10, "wall_mm": 10}},
+      "expect": {
+        "model": {"admission": "abstain", "code": "parameter_ungrounded", "router_called": true}
+      }
+    },
+    {
+      "id": "router-unlabelled-number-in-unit",
+      "origin": "added",
+      "goal": "Simply supported beam, 8 metres long, carrying 10 kN per metre. Z = 450000 mm3, steel yield 355 MPa. Check bending stress.",
+      "router_reply": {"workflow": "beam_bending_check", "params": {"span_m": 8, "load_kn_m": 10, "section_modulus_mm3": 450000, "allowable_mpa": 355}},
+      "expect": {
+        "model": {"admission": "abstain", "code": "parameter_ungrounded", "router_called": true}
+      }
     }
   ]
 }
