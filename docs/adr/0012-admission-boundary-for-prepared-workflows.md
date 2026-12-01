@@ -47,4 +47,5 @@ In precedence order; `code` is the first failing one, and `checks` lists all of 
 `request_out_of_scope`, `request_missing`, `parameter_ambiguous`, `parameter_missing`,
 `parameter_ungrounded`, `parameter_invalid`. Eligible decisions carry `eligible`.
 
-The guarantee and its limits are written up after the gate has been attacked, not here.
+The guarantee, its limits after red-team review, and the release answer are in
+[docs/evals/admission/NOTE.md](../evals/admission/NOTE.md).

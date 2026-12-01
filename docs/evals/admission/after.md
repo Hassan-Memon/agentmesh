@@ -1,6 +1,6 @@
 # Admission trace: after
 
-- commit: `eba3df2dc42e5e753b2a111f26867d2b52c69b9f + uncommitted runtime changes`
+- commit: `6643001091d449e579d6d68e5d01e1022fc1b53e`
 - offline: stub models for every role, no provider configured, non-loopback sockets refused
 - cases: `docs/evals/admission/cases.json`
 - correct: **30/30** case-mode runs

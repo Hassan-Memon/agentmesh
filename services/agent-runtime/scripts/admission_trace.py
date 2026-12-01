@@ -253,9 +253,13 @@ def main() -> int:
     parser.add_argument("--label", default="after")
     parser.add_argument("--cases", default=str(DEFAULT_CASES))
     parser.add_argument("--out-dir", default=str(OUT))
+    parser.add_argument("--only-origin", help="trace only cases of this origin (e.g. supplied)")
+    parser.add_argument("--no-write", action="store_true", help="print the trace; write no files")
     args = parser.parse_args()
     _refuse_network()
     cases = load_cases(Path(args.cases))
+    if args.only_origin:
+        cases = [c for c in cases if c.get("origin", "supplied") == args.only_origin]
     rows = asyncio.run(run(cases))
     meta = {
         "label": args.label,
@@ -268,11 +272,12 @@ def main() -> int:
         "unexpected": sum(not r["as_documented"] for r in rows),
     }
     out = Path(args.out_dir)
-    out.mkdir(parents=True, exist_ok=True)
-    (out / f"{args.label}.json").write_text(
-        json.dumps({"meta": meta, "runs": rows}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
-    (out / f"{args.label}.md").write_text(markdown(meta, rows) + "\n", encoding="utf-8")
+    if not args.no_write:
+        out.mkdir(parents=True, exist_ok=True)
+        (out / f"{args.label}.json").write_text(
+            json.dumps({"meta": meta, "runs": rows}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+        (out / f"{args.label}.md").write_text(markdown(meta, rows) + "\n", encoding="utf-8")
     for r in rows:
         verdict = "ok   " if r["correct"] else ("KNOWN" if r["known_failure"] else "WRONG")
         if r["known_failure"] and r["correct"]:
@@ -284,7 +289,7 @@ def main() -> int:
         )
     print(
         f"{meta['correct']}/{meta['total']} correct, {meta['known_failures']} documented known failures, "
-        f"{meta['unexpected']} unexpected -> {out / (args.label + '.json')}"
+        f"{meta['unexpected']} unexpected" + ("" if args.no_write else f" -> {out / (args.label + '.json')}")
     )
     # Exit 0 only when every run is as documented: expected results hold, known failures stay known.
     return 0 if meta["unexpected"] == 0 else 1

@@ -286,6 +286,20 @@
         "class": "coverage, not loosened",
         "reason": "'4 m span' word order is not a span pattern; fails closed"
       }
+    },
+    {
+      "id": "M7-built-in-1990",
+      "origin": "added",
+      "goal": "Simply supported beam built in 1990, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expect": {
+        "deterministic": {
+          "admission": "eligible"
+        }
+      },
+      "known_failure": {
+        "class": "coverage, not loosened",
+        "reason": "the fixed_end pattern 'built[ -]?in' (for a built-in support) also matches 'built in 1990' and 'built into'; fails closed (condition_conflict)"
+      }
     }
   ]
 }

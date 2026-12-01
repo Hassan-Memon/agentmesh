@@ -1,12 +1,12 @@
 {
   "meta": {
     "label": "redteam",
-    "commit": "eba3df2dc42e5e753b2a111f26867d2b52c69b9f + uncommitted runtime changes",
+    "commit": "6643001091d449e579d6d68e5d01e1022fc1b53e",
     "cases": "docs/evals/admission/redteam-cases.json",
-    "generated": "2026-12-01T10:41:42+00:00",
+    "generated": "2026-12-01T10:46:43+00:00",
     "correct": 11,
-    "total": 21,
-    "known_failures": 10,
+    "total": 22,
+    "known_failures": 11,
     "unexpected": 0
   },
   "runs": [
@@ -1012,6 +1012,52 @@
         "Not computed with the prepared workflow beam_bending_check: span_m: no value read from the text (span of the beam [m]) [parameter_missing].",
         "That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress.",
         "To run it, state: span of the beam [m].",
+        "The prepared workflow was not executed and no report was templated from it."
+      ]
+    },
+    {
+      "id": "M7-built-in-1990",
+      "origin": "added",
+      "mode": "deterministic",
+      "goal": "Simply supported beam built in 1990, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "router_reply": null,
+      "expected_admission": "eligible",
+      "expected_code": null,
+      "actual_admission": "abstain",
+      "actual_code": "condition_conflict",
+      "correct": false,
+      "known_failure": {
+        "class": "coverage, not loosened",
+        "reason": "the fixed_end pattern 'built[ -]?in' (for a built-in support) also matches 'built in 1990' and 'built into'; fails closed (condition_conflict)"
+      },
+      "as_documented": true,
+      "status": null,
+      "final_event": "DONE",
+      "plan_route": "abstain",
+      "route_log": "plan route: abstain (abstain condition_conflict: the goal states a condition this workflow does not cover: fixed_end ('built in'))",
+      "workflow": null,
+      "params": null,
+      "report_by": "admission",
+      "router_calls": 0,
+      "other_model_calls": 0,
+      "tool_calls": 0,
+      "nodes": [
+        "route",
+        "abstain"
+      ],
+      "admissions": [
+        {
+          "source": "script",
+          "workflow": "beam_bending_check",
+          "decision": "abstain",
+          "code": "condition_conflict",
+          "detail": "the goal states a condition this workflow does not cover: fixed_end ('built in')"
+        }
+      ],
+      "answer_head": [
+        "Not computed with the prepared workflow beam_bending_check: the goal states a condition this workflow does not cover: fixed_end ('built in') [condition_conflict].",
+        "That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress.",
+        "A different support, load or result needs a separately planned calculation.",
         "The prepared workflow was not executed and no report was templated from it."
       ]
     }

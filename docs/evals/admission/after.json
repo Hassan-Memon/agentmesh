@@ -1,9 +1,9 @@
 {
   "meta": {
     "label": "after",
-    "commit": "eba3df2dc42e5e753b2a111f26867d2b52c69b9f + uncommitted runtime changes",
+    "commit": "6643001091d449e579d6d68e5d01e1022fc1b53e",
     "cases": "docs/evals/admission/cases.json",
-    "generated": "2026-12-01T10:41:18+00:00",
+    "generated": "2026-12-01T10:46:39+00:00",
     "correct": 30,
     "total": 30,
     "known_failures": 0,

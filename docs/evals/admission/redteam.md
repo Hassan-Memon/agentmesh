@@ -1,9 +1,9 @@
 # Admission trace: redteam
 
-- commit: `eba3df2dc42e5e753b2a111f26867d2b52c69b9f + uncommitted runtime changes`
+- commit: `6643001091d449e579d6d68e5d01e1022fc1b53e`
 - offline: stub models for every role, no provider configured, non-loopback sockets refused
 - cases: `docs/evals/admission/redteam-cases.json`
-- correct: **11/21** case-mode runs; documented known failures: 10
+- correct: **11/22** case-mode runs; documented known failures: 11
 - unexpected results: **0**
 
 | case | origin | mode | expected | actual | ok | route | final code | params | report by | router calls | other model calls | tool calls |
@@ -29,6 +29,7 @@
 | M4-thousands-separator | added | deterministic | eligible | abstain | known failure | abstain | parameter_missing | - | admission | 0 | 0 | 0 |
 | M5-about-the-major-axis | added | deterministic | eligible | abstain | known failure | abstain | parameter_ambiguous | - | admission | 0 | 0 | 0 |
 | M6-number-before-span | added | deterministic | eligible | abstain | known failure | abstain | parameter_missing | - | admission | 0 | 0 | 0 |
+| M7-built-in-1990 | added | deterministic | eligible | abstain | known failure | abstain | condition_conflict | - | admission | 0 | 0 | 0 |
 
 ## Per case
 
@@ -225,4 +226,13 @@
 - route log: `plan route: abstain (abstain parameter_missing: span_m: no value read from the text (span of the beam [m]))`
 - admission [script] **abstain / parameter_missing**: span_m: no value read from the text (span of the beam [m])
 - answer: Not computed with the prepared workflow beam_bending_check: span_m: no value read from the text (span of the beam [m]) [parameter_missing]. / That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress. / To run it, state: span of the beam [m]. / The prepared workflow was not executed and no report was templated from it.
+
+### M7-built-in-1990 (deterministic)
+
+> Simply supported beam built in 1990, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.
+
+- **known failure** (coverage, not loosened): the fixed_end pattern 'built[ -]?in' (for a built-in support) also matches 'built in 1990' and 'built into'; fails closed (condition_conflict)
+- route log: `plan route: abstain (abstain condition_conflict: the goal states a condition this workflow does not cover: fixed_end ('built in'))`
+- admission [script] **abstain / condition_conflict**: the goal states a condition this workflow does not cover: fixed_end ('built in')
+- answer: Not computed with the prepared workflow beam_bending_check: the goal states a condition this workflow does not cover: fixed_end ('built in') [condition_conflict]. / That workflow covers only: Bending check of a simply supported beam under a uniform load: maximum moment, bending stress and utilization against an allowable stress. / A different support, load or result needs a separately planned calculation. / The prepared workflow was not executed and no report was templated from it.
 
