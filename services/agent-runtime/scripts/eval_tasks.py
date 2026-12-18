@@ -146,9 +146,9 @@ def write_comparison() -> None:
         "the model configuration (`MODEL_LEAD`, `MODEL_SPECIALIST`) changes.",
         "",
         "| Configuration | Lead | Specialist | Passed | Plans: script / router / lead model "
-        "| Model calls (large model) | Tokens (large model) | No-model tasks | Cost (USD) | p50 latency "
-        "| Direct share |",
-        "|---|---|---|---|---|---|---|---|---|---|---|",
+        "| Model calls (large model) | Tokens (large model) | No-model tasks | Abstained | Cost (USD) "
+        "| p50 latency | Direct share |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for d in docs:
         s, roles = d["summary"], {m["role"]: ", ".join(m["chain"]) for m in d["models"]}
@@ -169,6 +169,8 @@ def write_comparison() -> None:
             f"| {plans} | {s['model_calls']} ({s.get('large_model_calls', 'n/a')}) "
             f"| {s['total_tokens']} ({s.get('large_model_tokens', 'n/a')}) "
             f"| {s.get('zero_model_tasks', 'n/a')} "
+            # Runs recorded before the admission gate (ADR-0012) have no abstain path.
+            f"| {s.get('abstained', 'n/a (pre-gate)')} "
             f"| {cost} | {s['latency_p50_s']} s | {s['direct_route_share']:.0%} |"
         )
     lines += [
@@ -184,6 +186,8 @@ def write_comparison() -> None:
             row = next((t for t in d["tasks"] if t["id"] == tid), None)
             if row is None:
                 cells.append("-")
+            elif row.get("plan_route") == "abstain":
+                cells.append("**abstain** (admission gate; no answer)")
             elif row["passed"]:
                 how = f"{row['plan_route']}, " if row.get("plan_route") else ""
                 cells.append(f"pass ({how}{row['model_calls']} calls, {row['total_tokens']} tok)")

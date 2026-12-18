@@ -42,7 +42,8 @@ class TaskResult:
     latency_s: float
     model_calls: int
     routes: dict[str, int]
-    # Who planned (script | script-router | model), who wrote the report, and how many of the
+    # Who planned (script | script-router | model; abstain = the admission gate stopped a
+    # prepared workflow and nothing planned), who wrote the report, and how many of the
     # model calls went to the large (lead) model.
     plan_route: str = ""
     report_by: str = ""
@@ -179,10 +180,15 @@ def summarize(results: list[TaskResult]) -> dict[str, Any]:
         "lead_calls": sum(r.lead_calls for r in results),
         "large_model_calls": sum(r.large_model_calls for r in results),
         "large_model_tokens": sum(r.large_model_tokens for r in results),
-        "zero_model_tasks": sum(1 for r in results if r.status == "DONE" and r.model_calls == 0),
+        # A task the admission gate abstained on also makes no model call, but it produced no
+        # answer: it is counted on its own, never as a zero-model success.
+        "zero_model_tasks": sum(
+            1 for r in results if r.status == "DONE" and r.model_calls == 0 and r.plan_route != "abstain"
+        ),
+        "abstained": sum(1 for r in results if r.plan_route == "abstain"),
         "plan_routes": {
             route: sum(1 for r in results if r.plan_route == route)
-            for route in ("script", "script-router", "model")
+            for route in ("script", "script-router", "model", "abstain")
         },
         "latency_p50_s": round(statistics.median(latencies), 2),
         "latency_max_s": round(max(latencies), 2),

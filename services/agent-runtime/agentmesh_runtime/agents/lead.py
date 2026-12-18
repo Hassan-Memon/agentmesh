@@ -47,6 +47,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ValidationError
 
 from ..tools.calculator import evaluate, format_number
+from .admission import Admission, admit, ambiguous, explain
 from .common import parse_json_object
 from .contracts import PLACEHOLDER_RE, Plan, SpecialistResult, Task
 from .registry import AgentDeps
@@ -132,14 +133,19 @@ def build_graph(deps: AgentDeps) -> StateGraph:
         """Decide who plans: a prepared script, the router model's pick of one, or the lead model."""
         goal = state["input"]
         mode = settings.lead_router
-        chosen, params, how, reason = None, {}, "model", "routing is off"
+        reason = "routing is off"
         spend: list[dict[str, Any]] = []
+        # Every admission decision, in order: the script route's, then the router's if asked.
+        decisions: list[Admission] = []
         if mode != "off" and library.names():
-            hit = library.match(goal)
-            if hit:
-                chosen, params = hit
-                how, reason = "script", "the goal matches the workflow and states every parameter"
-            elif mode == "model":
+            recognised = library.recognise(goal)
+            if len(recognised) > 1:
+                decisions.append(ambiguous(recognised))
+            elif recognised:
+                decisions.append(admit(recognised[0], goal, "script"))
+            # The router is asked when nothing recognises the goal, or when the gate's only
+            # objection is a parameter the regex could not read. Any other abstain is final.
+            if mode == "model" and (not decisions or decisions[-1].forwardable()):
                 packet = json.dumps({"goal": goal, "workflows": library.catalog()}, ensure_ascii=False)
                 messages = [SystemMessage(content=ROUTER_SYSTEM), HumanMessage(content=packet)]
                 reply, spend = await gateway.role("router").invoke(messages, node="route")
@@ -150,36 +156,45 @@ def build_graph(deps: AgentDeps) -> StateGraph:
                     decision, reason = RouterDecision(), f"router reply did not validate: {_short_error(exc)}"
                 else:
                     reason = "the router model found no applicable workflow"
-                if decision.workflow:
-                    chosen, params = library.get(decision.workflow), decision.params
-                    how = "script-router"
-                    reason = (
-                        "picked by the router model" if chosen else f"unknown workflow {decision.workflow!r}"
-                    )
-            else:
-                reason = "no workflow matches the goal exactly"
+                picked = library.get(decision.workflow) if decision.workflow else None
+                if picked is not None:
+                    # The router's pick passes the same gate; its values must be in the text.
+                    decisions.append(admit(picked, goal, "script-router", decision.params))
+                elif decision.workflow:
+                    reason = f"the router named an unknown workflow {decision.workflow!r}"
+            elif not decisions:
+                reason = "no workflow recognises the goal"
 
+        final = decisions[-1] if decisions else None
         update: dict[str, Any] = {"plan_route": "model", "workflow": {}}
-        if chosen is not None:
-            try:
-                plan_ = chosen.instantiate(goal, params)
-            except (ValueError, KeyError) as exc:  # a missing or non-numeric parameter
-                reason = f"workflow {chosen.name} could not be filled in: {_short_error(exc)}"
-            else:
-                update = {
-                    "plan_route": how,
-                    "workflow": chosen.stamp(params),
-                    "plan": plan_.model_dump(),
-                    "task_cursor": 0,
-                }
+        if final is not None and final.eligible:
+            chosen = library.get(final.workflow)
+            assert chosen is not None  # admitted workflows come from the library
+            plan_ = chosen.instantiate(goal, final.params)
+            reason = f"admitted: {final.detail}"
+            update = {
+                "plan_route": final.source,
+                "workflow": chosen.stamp(final.params, final.model_dump()),
+                "plan": plan_.model_dump(),
+                "task_cursor": 0,
+            }
+        elif final is not None:
+            reason = f"abstain {final.code}: {final.detail}"
+            update = {"plan_route": "abstain", "workflow": {}}
+        update["admission"] = final.model_dump() if final else {}
+        update["admissions"] = [d.model_dump() for d in decisions]
         stream_writer()(
             {
                 "type": "log",
                 "node": "route",
                 "message": f"plan route: {update['plan_route']} ({reason})",
                 "route": update["plan_route"],
-                "workflow": update["workflow"].get("name"),
+                "workflow": update["workflow"].get("name") or (final.workflow if final else None),
                 "params": update["workflow"].get("params"),
+                "admission": [
+                    {k: d.model_dump()[k] for k in ("source", "workflow", "decision", "code", "detail")}
+                    for d in decisions
+                ],
             }
         )
         if spend:
@@ -414,6 +429,34 @@ def build_graph(deps: AgentDeps) -> StateGraph:
                 },
                 "models": gateway.describe(),
                 "cost": _cost_summary(all_spend),
+                "admission": state.get("admission") or None,
+                "admissions": state.get("admissions") or [],
+            },
+        }
+
+    @traced("abstain")
+    async def abstain(state: AgentState) -> dict[str, Any]:
+        """A candidate the gate did not admit: no plan, no execution, no template, no model."""
+        admission = state.get("admission") or {}
+        answer = explain(admission, library.get(admission.get("workflow")))
+        all_spend = list(state.get("spend", []))  # at most the router's call, made before the gate
+        return {
+            "messages": [AIMessage(content=answer)],
+            "output": {
+                "answer": answer,
+                "plan_route": "abstain",
+                "workflow": None,
+                "report_by": "admission",
+                "model_calls": sum(1 for s in all_spend if s.get("ok")),
+                "plan": None,
+                "delegations": [],
+                "shared": {"entries": {}},
+                "verification": {},
+                "routes": {"direct": 0, "specialist": 0},
+                "models": gateway.describe(),
+                "cost": _cost_summary(all_spend),
+                "admission": admission,
+                "admissions": state.get("admissions") or [],
             },
         }
 
@@ -422,7 +465,11 @@ def build_graph(deps: AgentDeps) -> StateGraph:
         return "delegate" if int(state.get("task_cursor", 0)) < len(tasks) else "verify"
 
     def after_route(state: AgentState) -> str:
-        return "delegate" if state.get("plan") else "plan"
+        if state.get("plan"):
+            return "delegate"
+        if (state.get("admission") or {}).get("decision") == "abstain":
+            return "abstain"
+        return "plan"
 
     graph = StateGraph(AgentState)
     graph.add_node("route", route)
@@ -430,8 +477,12 @@ def build_graph(deps: AgentDeps) -> StateGraph:
     graph.add_node("delegate", delegate)
     graph.add_node("verify", verify)
     graph.add_node("synthesize", synthesize)
+    graph.add_node("abstain", abstain)
     graph.add_edge(START, "route")
-    graph.add_conditional_edges("route", after_route, {"delegate": "delegate", "plan": "plan"})
+    graph.add_conditional_edges(
+        "route", after_route, {"delegate": "delegate", "plan": "plan", "abstain": "abstain"}
+    )
+    graph.add_edge("abstain", END)
     graph.add_edge("plan", "delegate")
     graph.add_conditional_edges("delegate", after_delegate, {"delegate": "delegate", "verify": "verify"})
     graph.add_edge("verify", "synthesize")

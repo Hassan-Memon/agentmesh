@@ -61,9 +61,14 @@ class AgentState(TypedDict, total=False):
     # lead: the validated plan, the next task to run, one record per finished delegation,
     # the shared revisioned board (agents/shared_state.py) and the independent check.
     plan: dict[str, Any]
-    # Who made the plan: script | script-router | model, and the workflow script used (if any).
+    # Who made the plan: script | script-router | model, or abstain when the admission gate
+    # stopped a prepared workflow; and the workflow script used (if any).
     plan_route: str
     workflow: dict[str, Any]
+    # The admission gate's final decision (agents/admission.py), and every decision made on
+    # the way (the script route's, then the router's when it was asked).
+    admission: dict[str, Any]
+    admissions: list[dict[str, Any]]
     task_cursor: int
     delegations: Annotated[list[dict[str, Any]], operator.add]
     shared: Annotated[dict[str, Any], apply_writes]

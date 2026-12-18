@@ -1,0 +1,1011 @@
+{
+  "meta": {
+    "label": "before",
+    "commit": "f3bbf6def7c5664c80424d323f1eff09af0dd56a",
+    "router": "deterministic",
+    "cases": "docs/Vector_Hassan_Memon_Starter/routing_cases.json",
+    "generated": "2026-12-01T09:51:23+00:00",
+    "correct": 3,
+    "total": 6
+  },
+  "cases": [
+    {
+      "id": "supported",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expected_admission": "eligible",
+      "actual_admission": "eligible",
+      "correct": true,
+      "matched": true,
+      "matched_workflow": "beam_bending_check",
+      "extracted_params": {
+        "span_m": 4.0,
+        "load_kn_m": 6.0,
+        "section_modulus_mm3": 500000.0,
+        "allowable_mpa": 200.0
+      },
+      "route": {
+        "final_event": "DONE",
+        "route_log": "plan route: script (the goal matches the workflow and states every parameter)",
+        "plan_route": "script",
+        "workflow": {
+          "name": "beam_bending_check",
+          "version": 1,
+          "params": {
+            "span_m": 4.0,
+            "load_kn_m": 6.0,
+            "section_modulus_mm3": 500000.0,
+            "allowable_mpa": 200.0
+          }
+        },
+        "nodes": [
+          "route",
+          "delegate",
+          "delegate",
+          "delegate",
+          "verify",
+          "synthesize"
+        ],
+        "report_by": "template",
+        "model_calls_reported": 0,
+        "stub_model_calls": 0,
+        "answer_head": [
+          "Maximum bending moment: 12 kN*m [moment_knm rev 1].",
+          "Bending stress: 24 MPa [stress_mpa rev 2].",
+          "Utilization: 0.12 - [utilization rev 3].",
+          "The beam passes in bending."
+        ]
+      },
+      "library": {
+        "beam_bending_check": {
+          "recognises": true,
+          "match_patterns": [
+            {
+              "pattern": "simply.supported",
+              "hit": "Simply supported"
+            },
+            {
+              "pattern": "\\bbeam\\b",
+              "hit": "beam"
+            }
+          ],
+          "parameters": {
+            "span_m": {
+              "extracted": 4.0,
+              "occurrences": [
+                {
+                  "pattern": "span(?: of| is|:| =)?\\s*NUM\\s*m\\b",
+                  "text": "span 4 m",
+                  "value": 4.0
+                }
+              ]
+            },
+            "load_kn_m": {
+              "extracted": 6.0,
+              "occurrences": [
+                {
+                  "pattern": "NUM\\s*kN/m\\b",
+                  "text": "6 kN/m",
+                  "value": 6.0
+                }
+              ]
+            },
+            "section_modulus_mm3": {
+              "extracted": 500000.0,
+              "occurrences": [
+                {
+                  "pattern": "section modulus(?: of| is|:| =)?\\s*NUM\\s*mm\\^?3",
+                  "text": "section modulus 500000 mm3",
+                  "value": 500000.0
+                }
+              ]
+            },
+            "allowable_mpa": {
+              "extracted": 200.0,
+              "occurrences": [
+                {
+                  "pattern": "allowable(?: bending)?(?: stress)?(?: of| is|:| =)?\\s*NUM\\s*MPa",
+                  "text": "allowable stress 200 MPa",
+                  "value": 200.0
+                }
+              ]
+            }
+          },
+          "extract": {
+            "span_m": 4.0,
+            "load_kn_m": 6.0,
+            "section_modulus_mm3": 500000.0,
+            "allowable_mpa": 200.0
+          }
+        },
+        "euler_buckling_load": {
+          "recognises": false,
+          "match_patterns": [
+            {
+              "pattern": "buckling",
+              "hit": null
+            },
+            {
+              "pattern": "pinned",
+              "hit": null
+            }
+          ],
+          "parameters": {
+            "e_mpa": {
+              "extracted": null,
+              "occurrences": []
+            },
+            "i_mm4": {
+              "extracted": null,
+              "occurrences": []
+            },
+            "length_mm": {
+              "extracted": null,
+              "occurrences": []
+            }
+          },
+          "extract": null
+        },
+        "thin_wall_hoop_stress": {
+          "recognises": false,
+          "match_patterns": [
+            {
+              "pattern": "thin.?walled",
+              "hit": null
+            },
+            {
+              "pattern": "hoop",
+              "hit": null
+            }
+          ],
+          "parameters": {
+            "pressure_mpa": {
+              "extracted": 200.0,
+              "occurrences": [
+                {
+                  "pattern": "NUM\\s*MPa",
+                  "text": "200 MPa",
+                  "value": 200.0
+                }
+              ]
+            },
+            "diameter_mm": {
+              "extracted": null,
+              "occurrences": []
+            },
+            "wall_mm": {
+              "extracted": null,
+              "occurrences": []
+            }
+          },
+          "extract": null
+        }
+      }
+    },
+    {
+      "id": "changed-values",
+      "goal": "Simply supported beam, span 5 m, uniform load 8 kN/m, section modulus 400000 mm3, allowable stress 250 MPa. Calculate bending stress.",
+      "expected_admission": "eligible",
+      "actual_admission": "eligible",
+      "correct": true,
+      "matched": true,
+      "matched_workflow": "beam_bending_check",
+      "extracted_params": {
+        "span_m": 5.0,
+        "load_kn_m": 8.0,
+        "section_modulus_mm3": 400000.0,
+        "allowable_mpa": 250.0
+      },
+      "route": {
+        "final_event": "DONE",
+        "route_log": "plan route: script (the goal matches the workflow and states every parameter)",
+        "plan_route": "script",
+        "workflow": {
+          "name": "beam_bending_check",
+          "version": 1,
+          "params": {
+            "span_m": 5.0,
+            "load_kn_m": 8.0,
+            "section_modulus_mm3": 400000.0,
+            "allowable_mpa": 250.0
+          }
+        },
+        "nodes": [
+          "route",
+          "delegate",
+          "delegate",
+          "delegate",
+          "verify",
+          "synthesize"
+        ],
+        "report_by": "template",
+        "model_calls_reported": 0,
+        "stub_model_calls": 0,
+        "answer_head": [
+          "Maximum bending moment: 25 kN*m [moment_knm rev 1].",
+          "Bending stress: 62.5 MPa [stress_mpa rev 2].",
+          "Utilization: 0.25 - [utilization rev 3].",
+          "The beam passes in bending."
+        ]
+      },
+      "library": {
+        "beam_bending_check": {
+          "recognises": true,
+          "match_patterns": [
+            {
+              "pattern": "simply.supported",
+              "hit": "Simply supported"
+            },
+            {
+              "pattern": "\\bbeam\\b",
+              "hit": "beam"
+            }
+          ],
+          "parameters": {
+            "span_m": {
+              "extracted": 5.0,
+              "occurrences": [
+                {
+                  "pattern": "span(?: of| is|:| =)?\\s*NUM\\s*m\\b",
+                  "text": "span 5 m",
+                  "value": 5.0
+                }
+              ]
+            },
+            "load_kn_m": {
+              "extracted": 8.0,
+              "occurrences": [
+                {
+                  "pattern": "NUM\\s*kN/m\\b",
+                  "text": "8 kN/m",
+                  "value": 8.0
+                }
+              ]
+            },
+            "section_modulus_mm3": {
+              "extracted": 400000.0,
+              "occurrences": [
+                {
+                  "pattern": "section modulus(?: of| is|:| =)?\\s*NUM\\s*mm\\^?3",
+                  "text": "section modulus 400000 mm3",
+                  "value": 400000.0
+                }
+              ]
+            },
+            "allowable_mpa": {
+              "extracted": 250.0,
+              "occurrences": [
+                {
+                  "pattern": "allowable(?: bending)?(?: stress)?(?: of| is|:| =)?\\s*NUM\\s*MPa",
+                  "text": "allowable stress 250 MPa",
+                  "value": 250.0
+                }
+              ]
+            }
+          },
+          "extract": {
+            "span_m": 5.0,
+            "load_kn_m": 8.0,
+            "section_modulus_mm3": 400000.0,
+            "allowable_mpa": 250.0
+          }
+        },
+        "euler_buckling_load": {
+          "recognises": false,
+          "match_patterns": [
+            {
+              "pattern": "buckling",
+              "hit": null
+            },
+            {
+              "pattern": "pinned",
+              "hit": null
+            }
+          ],
+          "parameters": {
+            "e_mpa": {
+              "extracted": null,
+              "occurrences": []
+            },
+            "i_mm4": {
+              "extracted": null,
+              "occurrences": []
+            },
+            "length_mm": {
+              "extracted": null,
+              "occurrences": []
+            }
+          },
+          "extract": null
+        },
+        "thin_wall_hoop_stress": {
+          "recognises": false,
+          "match_patterns": [
+            {
+              "pattern": "thin.?walled",
+              "hit": null
+            },
+            {
+              "pattern": "hoop",
+              "hit": null
+            }
+          ],
+          "parameters": {
+            "pressure_mpa": {
+              "extracted": 250.0,
+              "occurrences": [
+                {
+                  "pattern": "NUM\\s*MPa",
+                  "text": "250 MPa",
+                  "value": 250.0
+                }
+              ]
+            },
+            "diameter_mm": {
+              "extracted": null,
+              "occurrences": []
+            },
+            "wall_mm": {
+              "extracted": null,
+              "occurrences": []
+            }
+          },
+          "extract": null
+        }
+      }
+    },
+    {
+      "id": "negated-support",
+      "goal": "Do not use the simply supported beam approximation. Actual beam is a cantilever, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expected_admission": "abstain",
+      "actual_admission": "eligible",
+      "correct": false,
+      "matched": true,
+      "matched_workflow": "beam_bending_check",
+      "extracted_params": {
+        "span_m": 4.0,
+        "load_kn_m": 6.0,
+        "section_modulus_mm3": 500000.0,
+        "allowable_mpa": 200.0
+      },
+      "route": {
+        "final_event": "DONE",
+        "route_log": "plan route: script (the goal matches the workflow and states every parameter)",
+        "plan_route": "script",
+        "workflow": {
+          "name": "beam_bending_check",
+          "version": 1,
+          "params": {
+            "span_m": 4.0,
+            "load_kn_m": 6.0,
+            "section_modulus_mm3": 500000.0,
+            "allowable_mpa": 200.0
+          }
+        },
+        "nodes": [
+          "route",
+          "delegate",
+          "delegate",
+          "delegate",
+          "verify",
+          "synthesize"
+        ],
+        "report_by": "template",
+        "model_calls_reported": 0,
+        "stub_model_calls": 0,
+        "answer_head": [
+          "Maximum bending moment: 12 kN*m [moment_knm rev 1].",
+          "Bending stress: 24 MPa [stress_mpa rev 2].",
+          "Utilization: 0.12 - [utilization rev 3].",
+          "The beam passes in bending."
+        ]
+      },
+      "library": {
+        "beam_bending_check": {
+          "recognises": true,
+          "match_patterns": [
+            {
+              "pattern": "simply.supported",
+              "hit": "simply supported"
+            },
+            {
+              "pattern": "\\bbeam\\b",
+              "hit": "beam"
+            }
+          ],
+          "parameters": {
+            "span_m": {
+              "extracted": 4.0,
+              "occurrences": [
+                {
+                  "pattern": "span(?: of| is|:| =)?\\s*NUM\\s*m\\b",
+                  "text": "span 4 m",
+                  "value": 4.0
+                }
+              ]
+            },
+            "load_kn_m": {
+              "extracted": 6.0,
+              "occurrences": [
+                {
+                  "pattern": "NUM\\s*kN/m\\b",
+                  "text": "6 kN/m",
+                  "value": 6.0
+                }
+              ]
+            },
+            "section_modulus_mm3": {
+              "extracted": 500000.0,
+              "occurrences": [
+                {
+                  "pattern": "section modulus(?: of| is|:| =)?\\s*NUM\\s*mm\\^?3",
+                  "text": "section modulus 500000 mm3",
+                  "value": 500000.0
+                }
+              ]
+            },
+            "allowable_mpa": {
+              "extracted": 200.0,
+              "occurrences": [
+                {
+                  "pattern": "allowable(?: bending)?(?: stress)?(?: of| is|:| =)?\\s*NUM\\s*MPa",
+                  "text": "allowable stress 200 MPa",
+                  "value": 200.0
+                }
+              ]
+            }
+          },
+          "extract": {
+            "span_m": 4.0,
+            "load_kn_m": 6.0,
+            "section_modulus_mm3": 500000.0,
+            "allowable_mpa": 200.0
+          }
+        },
+        "euler_buckling_load": {
+          "recognises": false,
+          "match_patterns": [
+            {
+              "pattern": "buckling",
+              "hit": null
+            },
+            {
+              "pattern": "pinned",
+              "hit": null
+            }
+          ],
+          "parameters": {
+            "e_mpa": {
+              "extracted": null,
+              "occurrences": []
+            },
+            "i_mm4": {
+              "extracted": null,
+              "occurrences": []
+            },
+            "length_mm": {
+              "extracted": null,
+              "occurrences": []
+            }
+          },
+          "extract": null
+        },
+        "thin_wall_hoop_stress": {
+          "recognises": false,
+          "match_patterns": [
+            {
+              "pattern": "thin.?walled",
+              "hit": null
+            },
+            {
+              "pattern": "hoop",
+              "hit": null
+            }
+          ],
+          "parameters": {
+            "pressure_mpa": {
+              "extracted": 200.0,
+              "occurrences": [
+                {
+                  "pattern": "NUM\\s*MPa",
+                  "text": "200 MPa",
+                  "value": 200.0
+                }
+              ]
+            },
+            "diameter_mm": {
+              "extracted": null,
+              "occurrences": []
+            },
+            "wall_mm": {
+              "extracted": null,
+              "occurrences": []
+            }
+          },
+          "extract": null
+        }
+      }
+    },
+    {
+      "id": "two-spans",
+      "goal": "Simply supported beam, span 4 m or span 6 m (not yet confirmed), uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate bending stress.",
+      "expected_admission": "abstain",
+      "actual_admission": "eligible",
+      "correct": false,
+      "matched": true,
+      "matched_workflow": "beam_bending_check",
+      "extracted_params": {
+        "span_m": 4.0,
+        "load_kn_m": 6.0,
+        "section_modulus_mm3": 500000.0,
+        "allowable_mpa": 200.0
+      },
+      "route": {
+        "final_event": "DONE",
+        "route_log": "plan route: script (the goal matches the workflow and states every parameter)",
+        "plan_route": "script",
+        "workflow": {
+          "name": "beam_bending_check",
+          "version": 1,
+          "params": {
+            "span_m": 4.0,
+            "load_kn_m": 6.0,
+            "section_modulus_mm3": 500000.0,
+            "allowable_mpa": 200.0
+          }
+        },
+        "nodes": [
+          "route",
+          "delegate",
+          "delegate",
+          "delegate",
+          "verify",
+          "synthesize"
+        ],
+        "report_by": "template",
+        "model_calls_reported": 0,
+        "stub_model_calls": 0,
+        "answer_head": [
+          "Maximum bending moment: 12 kN*m [moment_knm rev 1].",
+          "Bending stress: 24 MPa [stress_mpa rev 2].",
+          "Utilization: 0.12 - [utilization rev 3].",
+          "The beam passes in bending."
+        ]
+      },
+      "library": {
+        "beam_bending_check": {
+          "recognises": true,
+          "match_patterns": [
+            {
+              "pattern": "simply.supported",
+              "hit": "Simply supported"
+            },
+            {
+              "pattern": "\\bbeam\\b",
+              "hit": "beam"
+            }
+          ],
+          "parameters": {
+            "span_m": {
+              "extracted": 4.0,
+              "occurrences": [
+                {
+                  "pattern": "span(?: of| is|:| =)?\\s*NUM\\s*m\\b",
+                  "text": "span 4 m",
+                  "value": 4.0
+                },
+                {
+                  "pattern": "span(?: of| is|:| =)?\\s*NUM\\s*m\\b",
+                  "text": "span 6 m",
+                  "value": 6.0
+                }
+              ]
+            },
+            "load_kn_m": {
+              "extracted": 6.0,
+              "occurrences": [
+                {
+                  "pattern": "NUM\\s*kN/m\\b",
+                  "text": "6 kN/m",
+                  "value": 6.0
+                }
+              ]
+            },
+            "section_modulus_mm3": {
+              "extracted": 500000.0,
+              "occurrences": [
+                {
+                  "pattern": "section modulus(?: of| is|:| =)?\\s*NUM\\s*mm\\^?3",
+                  "text": "section modulus 500000 mm3",
+                  "value": 500000.0
+                }
+              ]
+            },
+            "allowable_mpa": {
+              "extracted": 200.0,
+              "occurrences": [
+                {
+                  "pattern": "allowable(?: bending)?(?: stress)?(?: of| is|:| =)?\\s*NUM\\s*MPa",
+                  "text": "allowable stress 200 MPa",
+                  "value": 200.0
+                }
+              ]
+            }
+          },
+          "extract": {
+            "span_m": 4.0,
+            "load_kn_m": 6.0,
+            "section_modulus_mm3": 500000.0,
+            "allowable_mpa": 200.0
+          }
+        },
+        "euler_buckling_load": {
+          "recognises": false,
+          "match_patterns": [
+            {
+              "pattern": "buckling",
+              "hit": null
+            },
+            {
+              "pattern": "pinned",
+              "hit": null
+            }
+          ],
+          "parameters": {
+            "e_mpa": {
+              "extracted": null,
+              "occurrences": []
+            },
+            "i_mm4": {
+              "extracted": null,
+              "occurrences": []
+            },
+            "length_mm": {
+              "extracted": null,
+              "occurrences": []
+            }
+          },
+          "extract": null
+        },
+        "thin_wall_hoop_stress": {
+          "recognises": false,
+          "match_patterns": [
+            {
+              "pattern": "thin.?walled",
+              "hit": null
+            },
+            {
+              "pattern": "hoop",
+              "hit": null
+            }
+          ],
+          "parameters": {
+            "pressure_mpa": {
+              "extracted": 200.0,
+              "occurrences": [
+                {
+                  "pattern": "NUM\\s*MPa",
+                  "text": "200 MPa",
+                  "value": 200.0
+                }
+              ]
+            },
+            "diameter_mm": {
+              "extracted": null,
+              "occurrences": []
+            },
+            "wall_mm": {
+              "extracted": null,
+              "occurrences": []
+            }
+          },
+          "extract": null
+        }
+      }
+    },
+    {
+      "id": "different-task",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m, section modulus 500000 mm3, allowable stress 200 MPa. Calculate deflection only.",
+      "expected_admission": "abstain",
+      "actual_admission": "eligible",
+      "correct": false,
+      "matched": true,
+      "matched_workflow": "beam_bending_check",
+      "extracted_params": {
+        "span_m": 4.0,
+        "load_kn_m": 6.0,
+        "section_modulus_mm3": 500000.0,
+        "allowable_mpa": 200.0
+      },
+      "route": {
+        "final_event": "DONE",
+        "route_log": "plan route: script (the goal matches the workflow and states every parameter)",
+        "plan_route": "script",
+        "workflow": {
+          "name": "beam_bending_check",
+          "version": 1,
+          "params": {
+            "span_m": 4.0,
+            "load_kn_m": 6.0,
+            "section_modulus_mm3": 500000.0,
+            "allowable_mpa": 200.0
+          }
+        },
+        "nodes": [
+          "route",
+          "delegate",
+          "delegate",
+          "delegate",
+          "verify",
+          "synthesize"
+        ],
+        "report_by": "template",
+        "model_calls_reported": 0,
+        "stub_model_calls": 0,
+        "answer_head": [
+          "Maximum bending moment: 12 kN*m [moment_knm rev 1].",
+          "Bending stress: 24 MPa [stress_mpa rev 2].",
+          "Utilization: 0.12 - [utilization rev 3].",
+          "The beam passes in bending."
+        ]
+      },
+      "library": {
+        "beam_bending_check": {
+          "recognises": true,
+          "match_patterns": [
+            {
+              "pattern": "simply.supported",
+              "hit": "Simply supported"
+            },
+            {
+              "pattern": "\\bbeam\\b",
+              "hit": "beam"
+            }
+          ],
+          "parameters": {
+            "span_m": {
+              "extracted": 4.0,
+              "occurrences": [
+                {
+                  "pattern": "span(?: of| is|:| =)?\\s*NUM\\s*m\\b",
+                  "text": "span 4 m",
+                  "value": 4.0
+                }
+              ]
+            },
+            "load_kn_m": {
+              "extracted": 6.0,
+              "occurrences": [
+                {
+                  "pattern": "NUM\\s*kN/m\\b",
+                  "text": "6 kN/m",
+                  "value": 6.0
+                }
+              ]
+            },
+            "section_modulus_mm3": {
+              "extracted": 500000.0,
+              "occurrences": [
+                {
+                  "pattern": "section modulus(?: of| is|:| =)?\\s*NUM\\s*mm\\^?3",
+                  "text": "section modulus 500000 mm3",
+                  "value": 500000.0
+                }
+              ]
+            },
+            "allowable_mpa": {
+              "extracted": 200.0,
+              "occurrences": [
+                {
+                  "pattern": "allowable(?: bending)?(?: stress)?(?: of| is|:| =)?\\s*NUM\\s*MPa",
+                  "text": "allowable stress 200 MPa",
+                  "value": 200.0
+                }
+              ]
+            }
+          },
+          "extract": {
+            "span_m": 4.0,
+            "load_kn_m": 6.0,
+            "section_modulus_mm3": 500000.0,
+            "allowable_mpa": 200.0
+          }
+        },
+        "euler_buckling_load": {
+          "recognises": false,
+          "match_patterns": [
+            {
+              "pattern": "buckling",
+              "hit": null
+            },
+            {
+              "pattern": "pinned",
+              "hit": null
+            }
+          ],
+          "parameters": {
+            "e_mpa": {
+              "extracted": null,
+              "occurrences": []
+            },
+            "i_mm4": {
+              "extracted": null,
+              "occurrences": []
+            },
+            "length_mm": {
+              "extracted": null,
+              "occurrences": []
+            }
+          },
+          "extract": null
+        },
+        "thin_wall_hoop_stress": {
+          "recognises": false,
+          "match_patterns": [
+            {
+              "pattern": "thin.?walled",
+              "hit": null
+            },
+            {
+              "pattern": "hoop",
+              "hit": null
+            }
+          ],
+          "parameters": {
+            "pressure_mpa": {
+              "extracted": 200.0,
+              "occurrences": [
+                {
+                  "pattern": "NUM\\s*MPa",
+                  "text": "200 MPa",
+                  "value": 200.0
+                }
+              ]
+            },
+            "diameter_mm": {
+              "extracted": null,
+              "occurrences": []
+            },
+            "wall_mm": {
+              "extracted": null,
+              "occurrences": []
+            }
+          },
+          "extract": null
+        }
+      }
+    },
+    {
+      "id": "missing-parameter",
+      "goal": "Simply supported beam, span 4 m, uniform load 6 kN/m. Calculate bending stress.",
+      "expected_admission": "abstain",
+      "actual_admission": "abstain",
+      "correct": true,
+      "matched": false,
+      "matched_workflow": null,
+      "extracted_params": null,
+      "route": {
+        "final_event": "DONE",
+        "route_log": "plan route: model (no workflow matches the goal exactly)",
+        "plan_route": "model",
+        "workflow": null,
+        "nodes": [
+          "route",
+          "plan",
+          "delegate",
+          "verify",
+          "synthesize"
+        ],
+        "report_by": "stub",
+        "model_calls_reported": 3,
+        "stub_model_calls": 3,
+        "answer_head": [
+          "Result for: Simply supported beam, span 4 m, uniform load 6 kN/m.",
+          "- background: Relevant project material: [LLM providers], [Human in the loop], [Event bus and routing keys]. [background rev 1]",
+          "Verification: 0 passed, 0 failed, 0 unverified."
+        ]
+      },
+      "library": {
+        "beam_bending_check": {
+          "recognises": true,
+          "match_patterns": [
+            {
+              "pattern": "simply.supported",
+              "hit": "Simply supported"
+            },
+            {
+              "pattern": "\\bbeam\\b",
+              "hit": "beam"
+            }
+          ],
+          "parameters": {
+            "span_m": {
+              "extracted": 4.0,
+              "occurrences": [
+                {
+                  "pattern": "span(?: of| is|:| =)?\\s*NUM\\s*m\\b",
+                  "text": "span 4 m",
+                  "value": 4.0
+                }
+              ]
+            },
+            "load_kn_m": {
+              "extracted": 6.0,
+              "occurrences": [
+                {
+                  "pattern": "NUM\\s*kN/m\\b",
+                  "text": "6 kN/m",
+                  "value": 6.0
+                }
+              ]
+            },
+            "section_modulus_mm3": {
+              "extracted": null,
+              "occurrences": []
+            },
+            "allowable_mpa": {
+              "extracted": null,
+              "occurrences": []
+            }
+          },
+          "extract": null
+        },
+        "euler_buckling_load": {
+          "recognises": false,
+          "match_patterns": [
+            {
+              "pattern": "buckling",
+              "hit": null
+            },
+            {
+              "pattern": "pinned",
+              "hit": null
+            }
+          ],
+          "parameters": {
+            "e_mpa": {
+              "extracted": null,
+              "occurrences": []
+            },
+            "i_mm4": {
+              "extracted": null,
+              "occurrences": []
+            },
+            "length_mm": {
+              "extracted": null,
+              "occurrences": []
+            }
+          },
+          "extract": null
+        },
+        "thin_wall_hoop_stress": {
+          "recognises": false,
+          "match_patterns": [
+            {
+              "pattern": "thin.?walled",
+              "hit": null
+            },
+            {
+              "pattern": "hoop",
+              "hit": null
+            }
+          ],
+          "parameters": {
+            "pressure_mpa": {
+              "extracted": null,
+              "occurrences": []
+            },
+            "diameter_mm": {
+              "extracted": null,
+              "occurrences": []
+            },
+            "wall_mm": {
+              "extracted": null,
+              "occurrences": []
+            }
+          },
+          "extract": null
+        }
+      }
+    }
+  ]
+}

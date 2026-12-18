@@ -13,6 +13,16 @@
       "unit": "m",
       "patterns": [
         "span(?: of| is|:| =)?\\s*NUM\\s*m\\b"
+      ],
+      "unit_aliases": [
+        "m",
+        "metres?",
+        "meters?"
+      ],
+      "labels": [
+        "span",
+        "long",
+        "length"
       ]
     },
     {
@@ -21,6 +31,16 @@
       "unit": "kN/m",
       "patterns": [
         "NUM\\s*kN/m\\b"
+      ],
+      "unit_aliases": [
+        "kN/m",
+        "kN per (?:m|metre|meter)"
+      ],
+      "labels": [
+        "load",
+        "carr(?:y|ies|ying)",
+        "\\bw\\b",
+        "udl"
       ]
     },
     {
@@ -29,6 +49,14 @@
       "unit": "mm^3",
       "patterns": [
         "section modulus(?: of| is|:| =)?\\s*NUM\\s*mm\\^?3"
+      ],
+      "unit_aliases": [
+        "mm\\^?3",
+        "mm³"
+      ],
+      "labels": [
+        "section modulus",
+        "\\bZ\\b"
       ]
     },
     {
@@ -37,6 +65,14 @@
       "unit": "MPa",
       "patterns": [
         "allowable(?: bending)?(?: stress)?(?: of| is|:| =)?\\s*NUM\\s*MPa"
+      ],
+      "unit_aliases": [
+        "MPa"
+      ],
+      "labels": [
+        "allowable",
+        "permissible",
+        "limit"
       ]
     }
   ],
@@ -76,5 +112,115 @@
     "max": 1.0,
     "passes": "The beam passes in bending.",
     "fails": "The beam FAILS in bending: the stress exceeds the allowable stress."
+  },
+  "admission": {
+    "requires": [
+      {
+        "id": "simply_supported",
+        "pattern": "simply[ -]?supported"
+      }
+    ],
+    "conflicts": [
+      {
+        "id": "cantilever",
+        "pattern": "cantilever"
+      },
+      {
+        "id": "fixed_end",
+        "pattern": "\\bfixed\\b|built[ -]?in|encastr|clamped"
+      },
+      {
+        "id": "propped",
+        "pattern": "\\bpropped\\b"
+      },
+      {
+        "id": "continuous",
+        "pattern": "\\bcontinuous\\b|multi[ -]?span|two[ -]span"
+      },
+      {
+        "id": "overhang",
+        "pattern": "overhang"
+      },
+      {
+        "id": "point_load",
+        "pattern": "point load|concentrated load"
+      },
+      {
+        "id": "concentrated_force",
+        "pattern": "\\d\\s*kN\\b(?!\\s*(?:/|per\\b))"
+      },
+      {
+        "id": "applied_moment",
+        "pattern": "\\d\\s*kN\\s*[·*-]?\\s*m\\b|\\b(?:end|applied|support|external) moments?\\b"
+      },
+      {
+        "id": "varying_load",
+        "pattern": "\\bvar(?:y|ies|ying)\\b|linearly|triangular|trapezoidal|non[ -]?uniform"
+      },
+      {
+        "id": "partial_load",
+        "pattern": "\\bpartial(?:ly)?\\b|over (?:half|part|a part|a portion|a third|a quarter|one[ -](?:third|quarter))(?: of)? the span|over \\d+(?:\\.\\d+)?\\s*m of"
+      },
+      {
+        "id": "support_count",
+        "pattern": "\\b(?:three|four|five|six|several|multiple|[3-9])\\s+supports\\b|\\bintermediate supports?\\b|\\b(?:central|middle|midspan) supports?\\b"
+      },
+      {
+        "id": "self_weight",
+        "pattern": "self[ -]?weight|own weight"
+      }
+    ],
+    "provides": [
+      {
+        "id": "bending_stress",
+        "pattern": "bending stress"
+      },
+      {
+        "id": "in_bending",
+        "pattern": "(?:in|for) bending"
+      },
+      {
+        "id": "bending_check",
+        "pattern": "bending check"
+      },
+      {
+        "id": "utilization",
+        "pattern": "utili[sz]ation"
+      },
+      {
+        "id": "adequacy",
+        "pattern": "adequa(?:te|cy)"
+      },
+      {
+        "id": "beam_passes",
+        "pattern": "does (?:the beam|it) pass"
+      }
+    ],
+    "other_outputs": [
+      {
+        "id": "deflection",
+        "pattern": "deflect"
+      },
+      {
+        "id": "shear",
+        "pattern": "\\bshear"
+      },
+      {
+        "id": "buckling",
+        "pattern": "buckl"
+      },
+      {
+        "id": "reaction",
+        "pattern": "reaction"
+      },
+      {
+        "id": "frequency",
+        "pattern": "natural frequency|vibration"
+      },
+      {
+        "id": "torsion",
+        "pattern": "torsion"
+      }
+    ]
   }
 }
